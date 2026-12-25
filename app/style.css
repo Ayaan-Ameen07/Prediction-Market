@@ -180,7 +180,7 @@ text{fill:#969da4}
 .switch button{color:#b8bdc5}
 select,dialog,#toast{background:#171a1e}
 #account{max-width:940px;margin:auto}
-#account:before{content:"Portfolio";display:block;font-size:30px;font-weight:bold;margin-bottom:18px}
+
 footer{margin-top:32px;border-top:1px solid var(--edge)}
 #receipt{background:#13342c;color:#74ebc6;margin-bottom:16px}
 @media(max-width:1050px){
@@ -226,3 +226,73 @@ h1,h2{font-size:25px;margin-left:0}
 #quotes .fresh,#reference{color:#43dba9}
 @media(max-width:760px){#quotes{gap:10px 16px}#quotes strong,#quotes small{width:100%}}
 .coin-logo{display:inline-block;width:22px;height:22px;margin-right:8px;vertical-align:middle;flex-shrink:0}
+
+
+/* Asset overview and contract browser */
+body{font-variant-numeric:tabular-nums}
+#heading{display:flex;align-items:center;justify-content:space-between;margin:4px 0 20px}
+#categories .active{color:var(--green)}
+#sorting{font-size:14px;width:auto;padding:8px 12px;font-weight:600;letter-spacing:0}
+#filters{margin-bottom:18px}
+.feature strong{font-size:24px;min-height:0}
+.feature:hover{transform:translateY(-3px);border-color:#4a6962}
+.feature .body{gap:9px}
+.feature .spot{font-weight:500;font-size:21px;color:#e3e7ec;letter-spacing:-.4px}
+.feature .line{font-size:13px;padding:7px 0;font-weight:400}
+.asset-stats{margin:6px 0 3px;padding:8px 0;border-block:1px solid var(--edge)}
+.explore{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--green)}
+.explore span{font-size:21px}
+.summary strong{font-size:27px;letter-spacing:-.8px}
+.summary .line{padding:4px 0}
+.group{padding:0}
+.group h3,.snapshot{display:flex;align-items:center;gap:10px;font-size:20px;margin:0;padding:17px 21px}
+.group h3 .coin-logo{width:32px;height:32px;margin:0}
+.group h3 span,.snapshot span{margin-left:auto;font-size:16px}
+.contract,.depth{display:grid;align-items:center;text-align:right;grid-template-columns:minmax(180px,2.3fr) 1fr .8fr .85fr .8fr .8fr;width:100%;gap:8px;border:none;border-top:1px solid var(--edge);border-radius:0;padding:15px 20px;font-size:14px}
+.contract span:first-child,.depth :first-child{text-align:left}
+.contract small{display:block;font-size:12px;font-weight:400;margin-top:4px}
+.contract b{text-align:center;padding:7px;background:#0d2b24;border-radius:8px}
+.gain{color:var(--green)}
+.loss{color:var(--red)}
+.contract .loss{background:#30171c}
+.columns{background:#14161a;text-transform:uppercase;font-size:10px;letter-spacing:.7px;color:#aeb5be;font-weight:700;padding-block:10px}
+.contract.columns span:nth-last-child(-n+2){text-align:center}
+#desk{grid-template-columns:minmax(0,1fr) 335px;gap:22px}
+#desk>section{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:18px;align-items:start}
+#desk #detail{padding:0 5px 0 0}
+#detail h2{font-size:28px;letter-spacing:-.8px}
+#detail .coin-logo{display:inline;width:26px;height:26px;margin:0 10px 0 0}
+#detail p,.hint{color:#aeb3bd;font-size:13px}
+.snapshot{padding:12px 0;border-block:1px solid var(--edge);font-size:14px;flex-wrap:wrap}
+.snapshot span{font-size:13px}
+#book{padding:16px}
+.depth{grid-template-columns:1fr 1fr 1.15fr;padding:9px 6px;font-size:13px}
+.depth.columns{font-size:10px}
+#book button.depth{background:linear-gradient(to left,var(--tint) var(--size),transparent var(--size))}
+#book button.depth:hover{outline:1px solid currentColor}
+.asks{--tint:#441e28}
+.bids{--tint:#11362c}
+#book p,.blank{display:grid;place-items:center;border:1px dashed #36393f;border-radius:12px;color:#aab1bb;text-align:center;min-height:96px;margin:16px 0;font-size:14px}
+.blank{height:220px;background:#0e1013}
+#curve{cursor:crosshair;display:block;width:100%;margin:18px 0}
+#account{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:32px;max-width:none}
+#account h1{font-size:50px;margin:4px 0;letter-spacing:-2px}
+#account aside{padding-top:8px}
+#account .link{text-align:left}
+#account .ranges{margin:20px 0}
+meter{width:100%;height:12px;accent-color:var(--green)}
+meter::-webkit-meter-bar{background:#292d31;border:none}
+meter::-webkit-meter-optimum-value{background:#24d29f}
+@media(max-width:1210px){#desk>section{display:block}}
+@media(min-width:821px){#home .cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.rep h1{font-size:34px!important;margin-bottom:20px!important}
+.rep .summary strong{font-size:46px;letter-spacing:-1.6px}
+.rep .summary strong small{font-size:18px}
+.rep p,.rep small{font-size:13px;color:#aeb5be;line-height:1.5}
+.rep .summary p{margin:6px 0}
+.rep .component,.rep .closure{padding:10px 0;border-top:1px solid var(--edge)}
+.rep .component meter{margin-bottom:8px}
+.rep .metric-row{display:grid;grid-template-columns:1.5fr repeat(3,1fr);text-align:right;align-items:center;border-top:1px solid var(--edge);padding:13px 8px}
+.rep .metric-row :first-child{text-align:left}
+.rep .closure b{white-space:nowrap}
+@media(min-width:821px) and (max-width:1180px){.top{gap:12px}nav{gap:14px}.searchbox{flex:1;min-width:100px}}

@@ -20,7 +20,9 @@ def scores(data):
         for f in data["fills"] if f["u"] > 2
     ]
     closed, opened = reconstruct_positions(trades)
+    resolved = set()
     for event in data["settlements"]:
+        resolved.add(str(event["m"]))
         result = {str(event["m"]): "YES" if event["yes"] else "NO"}
         paid, opened = settle_positions(opened, result, utc(event["time"]))
         closed.extend(paid)
@@ -28,7 +30,35 @@ def scores(data):
     for lot in score_closed_lots(closed):
         by_user[lot["user_id"]].append(lot)
     at = max([utc(data["time"])] + [lot["closed_at"] for lot in closed])
-    return {user: calculate_reputation(lots, at) for user, lots in by_user.items()}
+    results = {}
+    for user, lots in by_user.items():
+        # One resolved contract counts once even after partial exits or
+        # trading both sides. A profitable early sale can score before expiry.
+        traded = {lot["market_id"] for lot in lots}
+        by_asset = defaultdict(list)
+        for lot in lots:
+            asset = data.get("assets", {}).get(lot["market_id"])
+            if asset:
+                by_asset[asset].append(lot)
+        recent = sorted(lots, key=lambda lot: lot["closed_at"], reverse=True)[:8]
+        results[user] = {
+            **calculate_reputation(lots, at),
+            "resolved_markets": len(traded & resolved),
+            "by_asset": {
+                asset: {
+                    **calculate_reputation(group, at),
+                    "resolved_markets": len({lot["market_id"] for lot in group} & resolved),
+                }
+                for asset, group in by_asset.items()
+            },
+            "recent": [
+                {"m": int(lot["market_id"]), "side": lot["side"],
+                 "quantity": lot["quantity"], "reason": lot["close_reason"],
+                 "edge": lot["realized_edge_ticks"], "time": lot["closed_at"].isoformat()}
+                for lot in recent
+            ],
+        }
+    return results
 
 
 if __name__ == "__main__":

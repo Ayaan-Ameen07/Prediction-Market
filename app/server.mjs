@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { seed,replay,command,check } from './exchange.mjs'
+import { replay,command,check } from './exchange.mjs'
 import { scores,ranking } from './scores.mjs'
 
 let base
@@ -32,7 +32,7 @@ server.on('error',async error=>{
     const response=await fetch('http://'+base+'/',{
       signal:AbortSignal.timeout(2500),redirect:'error'
     })
-    if(response.ok && response.headers.get('x-boilermarket')==='crypto-v2'){
+    if(response.ok && response.headers.get('x-boilermarket')==='crypto-v3'){
       console.log('BoilerMarket is already running.')
       return openApp()
     }
@@ -57,12 +57,6 @@ const db=new DatabaseSync(process.argv.includes('--memory')?':memory:':fileURLTo
 db.exec('CREATE TABLE IF NOT EXISTS users(token TEXT UNIQUE); CREATE TABLE IF NOT EXISTS journal(body TEXT, request TEXT UNIQUE)')
 const append=db.prepare('INSERT INTO journal(rowid,body,request) VALUES(?,?,?)')
 const rows=db.prepare('SELECT body FROM journal ORDER BY rowid').all().map(r=>JSON.parse(r.body))
-if(!rows.length){
-  rows.push(...seed())
-  db.exec('BEGIN')
-  rows.forEach((row,i)=>append.run(i+1,JSON.stringify(row),null))
-  db.exec('COMMIT')
-}
 let exchange=replay(rows)
 function refresh(){
   const extra=db.prepare('SELECT body FROM journal WHERE rowid>? ORDER BY rowid').all(rows.length)
@@ -102,10 +96,21 @@ async function settle(){
 }
 setInterval(settle,5000).unref()
 void settle()
-let scoredVersion=-1, results={}
+let scoredVersion=-1, scoreJob
+function reputationFor(book){
+  if(scoredVersion!==book.version){
+    scoredVersion=book.version
+    scoreJob=scores(book,rows.at(-1)?.time??Date.now()).catch(error=>{
+      console.error('Scoring failed',error.message)
+      if(scoredVersion===book.version)scoredVersion=-1
+      return null
+    })
+  }
+  return scoreJob
+}
 const assets=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/ui.js',['ui.js','text/javascript']]])
 server.on('request',async(req,res)=>{
-  res.setHeader('X-BoilerMarket','crypto-v2')
+  res.setHeader('X-BoilerMarket','crypto-v3')
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
   res.setHeader('Content-Type','application/json')
@@ -146,13 +151,9 @@ server.on('request',async(req,res)=>{
       message=order ? order.filled+' filled · '+order.left+' open'+(order.reason?' · remainder expired':'')
         :({create:'Market created',resolve:'Market settled',cancel:'Order cancelled'})[row.op]
     }else refresh()
-    if(scoredVersion!==rows.length){
-      try{results=scores(exchange,rows.at(-1).time)}
-      catch(error){console.error('Scoring failed',error.message);results=null}
-      scoredVersion=rows.length
-    }
     const view=exchange.view(u)
-    res.end(JSON.stringify({...view,quotes:quotes(),settlementStatus:settlementStatus(view.markets),message,...(results?ranking(results,u):{})}))
+    const results=await reputationFor(exchange)
+    res.end(JSON.stringify({...view,quotes:quotes(),settlementStatus:settlementStatus(view.markets),message,...(results?ranking(results,u):{scoringUnavailable:true})}))
   }catch(e){
     res.statusCode=e.status||500
     if(!e.status) console.error(e)

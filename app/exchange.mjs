@@ -6,31 +6,6 @@ export const binary = resolve(process.cwd(),'engine/target/debug/market' + (proc
 export function check(ok,message) {
   if(!ok) throw Object.assign(new Error(message),{status:400})
 }
-export function seed(){
-  const rows=[]
-  const now=Date.now()
-  const hour=3600000
-  const topics=[
-    ['BTC',100000,1,52],['ETH',3000,1,48],['SOL',150,1,53],
-    ['BTC',105000,24,39],['ETH',3200,24,42],['SOL',160,168,46]
-  ]
-  topics.forEach(([asset,strike,hours,mid],index)=>{
-    const m=index+1
-    const closesAt=Math.ceil((now+hours*hour)/hour)*hour
-    rows.push({op:'create',m,...contract(asset,strike,closesAt),u:0,time:now-86400000})
-    // Synthetic history uses actual complementary orders from two demo accounts.
-    for(let i=0;i<48;i++){
-      const p=mid+Math.round((Math.sin(i*.32+index)*5+Math.cos(i*1.7)*2-10)*(47-i)/47)
-      const q=10+(i*37+m*23)%93
-      const time=now-(48-i)*1800000
-      for(const yes of [true,false]) rows.push({op:'order',m,u:yes?1:2,yes,buy:true,p:yes?p:100-p,q,time})
-    }
-    for(let i=1;i<=5;i++) for(const yes of [true,false])
-      rows.push({op:'order',m,u:yes?1:2,yes,buy:true,p:(yes?mid:100-mid)-i,q:90+(m*31+i*73+(yes?41:0))%220,time:now})
-  })
-  return rows
-}
-
 export function encode(c,i){
   const args={create:[0],order:[1,+c.yes,+c.buy,c.p,c.q,c.ioc?1:0],cancel:[2,c.id],resolve:[3]}
   return [i+1,c.m,c.u,...args[c.op]].join(' ')
@@ -38,6 +13,7 @@ export function encode(c,i){
 
 // Rebuild from the committed journal before publishing a new state.
 export function replay(rows){
+  if(!rows.length)return ledger()
   const result=spawnSync(binary,[],{input:rows.map(encode).join('\n')+'\n',encoding:'utf8',maxBuffer:32*1024*1024,windowsHide:true})
   if(result.status!==0) throw result.error || Error(result.stderr)
   const events=new Map()
@@ -126,7 +102,13 @@ export function ledger(){
     return {markets:markets.map(({u:creator,...market})=>({...market,canResolve:!market.asset&&creator===u})),
       mine,cash,available,positions:owner.positions,payouts:owner.payouts,fills:fills.filter(f=>f.u===u),version}
   }
-  return {apply,view,orders,fills,settlements,get version(){return version}}
+  function scoringAssets(){
+    // The original six demo contracts had creator 0 and no series.
+    return Object.fromEntries(markets
+      .filter(m=>m.asset&&!m.archived&&(m.u>2||m.series))
+      .map(m=>[m.m,m.asset]))
+  }
+  return {apply,view,orders,fills,settlements,scoringAssets,get version(){return version}}
 }
 
 export function command(data,u,state){

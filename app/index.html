@@ -28,18 +28,18 @@
 </defs>
 </svg>
 <header><div class="wrap top"><button id="brand">BoilerMarket</button>
-<nav><button id="markets" class="active">Markets</button><button id="portfolio">Portfolio</button></nav>
+<nav><button id="markets" class="active">Markets</button><button id="portfolio">Portfolio</button><button id="reputation">Reputation</button></nav>
 <div class="searchbox"><input type="search" placeholder="Search markets" aria-label="Search markets" id="search"></div>
 <div class="right"><small>Play cash</small><b id="balance">—</b></div><button id="create">+ Create market</button></div>
 <div id="categories" class="wrap"></div></header>
-<div id="strip"><div class="wrap"><b>Market pulse</b><div id="ticker"></div></div></div>
+
 <main class="wrap">
 <div id="connection" role="status">Connecting to BoilerMarket…</div>
 <section id="quotes" aria-label="Coinbase USD prices"><strong>Coinbase USD</strong>
 <span id="quoteBTC"></span><span id="quoteETH"></span><span id="quoteSOL"></span>
 <small id="settlement"></small></section>
 <div id="receipt"  role="status" hidden></div>
-<div id="home"><div><h1 id="heading">Crypto markets</h1><div id="list"></div></div><aside id="rail"></aside></div>
+<div id="home"><div><h1 id="heading">Crypto markets</h1><div class="ranges" id="filters" hidden></div><div id="list"></div></div><aside id="rail"></aside></div>
 <button id="back" hidden>‹ All markets</button>
 <div id="desk" hidden>
 <section><article id="detail">Connecting to the exchange…</article><article id="book"></article></section>
@@ -54,6 +54,6 @@
 <div id="estimate"></div><button class="primary" id="submit">Place order</button>
 </form></article><article id="holdings"></article></div>
 </div><div id="account" hidden></div>
-<footer>Local simulation · Starting cash $1,000 per browser profile · Sample markets use simulated trades and orders.</footer>
+<footer>Local simulation · Starting cash $1,000 per browser profile · Contracts settle on the Coinbase USD close.</footer>
 </main><dialog id="dialog"><form id="modal"><h2 id="dialogTitle"></h2><div id="fields"></div><div class="pair"><button type="button" id="dismiss">Cancel</button><button class="primary" id="confirm">Create</button></div></form></dialog>
 <div id="toast" role="status" hidden></div></body></html>

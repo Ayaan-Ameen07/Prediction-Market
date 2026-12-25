@@ -81,10 +81,13 @@ async function execute(storage,userId,data){
       tentative=true
       await apply([row])
       const fills=book.fills.slice(start)
-      results=scores(book,lastTime)
+      results=await scores(book,lastTime)
       const changed=new Set(fills.map(f=>f.u))
       if(row.op==='resolve')for(const f of book.fills)if(f.m===row.m)changed.add(f.u)
-      const snapshots=[...changed].filter(id=>results[id]).map(id=>({...results[id],uid:id-2}))
+      const snapshots=[...changed].filter(id=>results[id]).map(id=>{
+        const {by_asset,recent,...metrics}=results[id]
+        return {...metrics,uid:id-2}
+      })
       const ok=await storage('rpc/bm_commit',{method:'POST',body:JSON.stringify({
         expected:data.version,actor:userId,request_id:data.request,cmd:row,executions:fills,snapshots
       })})
@@ -94,7 +97,7 @@ async function execute(storage,userId,data){
       message=order?order.filled+' filled · '+order.left+' open'+(order.reason?' · remainder expired':''):
         ({create:'Market created',resolve:'Market settled',cancel:'Order cancelled'})[row.op]
     }
-    results??=scores(book,lastTime)
+    results??=await scores(book,lastTime)
     return structuredClone({...book.view(u),...ranking(results,u),quotes:feed,settlementStatus:settlementStatus(markets),message:automatic?'':message,shared:true,trader:userId})
   }catch(error){
     // An uncertain commit or rejected command must never leak tentative state.

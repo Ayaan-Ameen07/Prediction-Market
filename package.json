@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "cargo build --manifest-path engine/Cargo.toml --bin market",
+    "prebuild": "cargo build --manifest-path engine/Cargo.toml --bin market",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

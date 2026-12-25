@@ -14,7 +14,7 @@ const SESSION_COOKIE = process.env.NODE_ENV === 'production' ? '__Host-bm_sessio
 const MAX_SIGNATURE_LENGTH = 20_002
 
 type UserRow = { id: number }
-type SessionRow = { wallet_address: string; expires_at: string }
+type SessionRow = { user_id: number; wallet_address: string; expires_at: string }
 type AuthPublicClient = ReturnType<typeof createPublicClient>
 
 let cachedVerificationClient: AuthPublicClient | undefined
@@ -54,7 +54,7 @@ function getVerificationClient() {
   return cachedVerificationClient
 }
 
-async function supabaseRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function supabaseRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { url, secretKey } = supabaseConfig()
   const headers = new Headers(init.headers)
   headers.set('apikey', secretKey)
@@ -221,12 +221,12 @@ export async function getSession() {
     id_hash: `eq.${hash(id)}`,
     revoked_at: 'is.null',
     expires_at: `gt.${now}`,
-    select: 'wallet_address,expires_at',
+    select: 'user_id,wallet_address,expires_at',
     limit: '1',
   })
   const rows = await supabaseRequest<SessionRow[]>(`wallet_auth_sessions?${query}`)
   const session = rows[0]
-  return session ? { address: session.wallet_address, expiresAt: new Date(session.expires_at).getTime() } : null
+  return session ? { userId: session.user_id, address: session.wallet_address, expiresAt: new Date(session.expires_at).getTime() } : null
 }
 
 export async function revokeCurrentSession() {

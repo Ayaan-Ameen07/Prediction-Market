@@ -48,3 +48,11 @@ h1 { margin: 0; font-size: clamp(2.5rem, 8vw, 4.25rem); letter-spacing: -0.055em
 .auth-button:disabled { opacity: 0.6; cursor: wait; }
 .auth-button.secondary { background: #e9eef4; color: #14263d; }
 .auth-error { margin: 0; color: #a22222; font-size: 0.9rem; line-height: 1.5; }
+
+:root { color-scheme: dark; background: #0b0c0f; color: #f1f2f4; }
+.hero { background: #111316; border-color: #25272b; }
+.eyebrow, h1 { color: #24d29f; }
+.intro, .wallet-detail, .scope-note { color: #b6bfc6; border-color: #30353a; }
+.auth-button { background: #24d29f; color: #041610; text-decoration: none; border-radius: 24px; }
+.auth-button.secondary { background: #292e32; color: #f3f5f6; }
+.auth-error { color: #ff838b; }

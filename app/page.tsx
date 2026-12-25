@@ -9,8 +9,7 @@ export default function Home() {
         <p className="intro">A social forecasting platform where predictions build reputation.</p>
         <WalletStatus />
         <p className="scope-note">
-          Wallet sign-in uses a signed message and does not submit a transaction. Prediction and transaction features are not
-          included in this starter.
+          Sign in with a message on Sepolia. Each wallet starts with $1,000 in play money.
         </p>
       </section>
     </main>

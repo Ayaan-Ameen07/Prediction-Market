@@ -9,7 +9,8 @@ export const metadata: Metadata = {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const cookies = (await headers()).get('cookie')
+  // Only the public connector state may cross the React client boundary.
+  const cookies = (await headers()).get('cookie')?.split(/;\s*/).find(c => c.startsWith('wagmi.store=')) ?? null
 
   return (
     <html lang="en">

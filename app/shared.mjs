@@ -1,5 +1,5 @@
 import {portfolioHistory} from './portfolio.mjs'
-import { quotes,scheduled } from './quotes.mjs'
+import { quotes,requestQuotes,scheduled } from './quotes.mjs'
 import { nextSettlement,settlementStatus } from './crypto.mjs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -138,7 +138,7 @@ async function execute(storage,userId,data,maintenance=false,fresh=()=>{}){
       // A project may cap pages below our requested 500 rows.
     }
     // Only the server clock can issue automatic commands. Reads never write.
-    const feed=quotes()
+    const feed=await requestQuotes()
     const markets=book.view(u).markets
     const automatic=maintenance && (await nextSettlement(markets,u)??scheduled(markets,u,feed)[0])
     if(maintenance&&!automatic)return null

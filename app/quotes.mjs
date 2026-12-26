@@ -21,7 +21,19 @@ async function snapshot(product){
 }
 
 // One feed per server process. On a quiet or disconnected stream use REST.
+let inFlight
+export async function requestQuotes(){
+  if(process.env.VERCEL!=='1')return quotes()
+  if(Date.now()>=nextPoll&&!inFlight){
+    nextPoll=Date.now()+5000
+    inFlight=Promise.all(products.map(snapshot)).finally(()=>{inFlight=undefined})
+  }
+  await inFlight
+  return {...prices}
+}
+
 export function quotes(){
+  if(process.env.VERCEL==='1')return {...prices}
   const now=Date.now()
   if(socket&&now-lastMessage>20000){
     try{socket.close()}catch{/* REST still works when the socket fails. */}

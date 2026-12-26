@@ -27,6 +27,7 @@ try{
   await check('/',200)
   await check('/trade',303)
   await check('/admin',404)
+  await check('/api/maintenance',401,{method:'POST'})
   for(const path of ['/api','/api/admin']){
     await check(path,401)
     await check(path,403,{method:'POST',headers:{origin:'https://untrusted.invalid','content-type':'application/json'},body:'{}'})

@@ -1,4 +1,5 @@
 export async function register() {
+  if (process.env.VERCEL === '1') return
   if (process.env.NEXT_RUNTIME !== 'nodejs' || process.env.NEXT_PHASE === 'phase-production-build') return
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY) return
   const host = globalThis as typeof globalThis & { bmScheduler?: () => void; bmBackups?: () => void }

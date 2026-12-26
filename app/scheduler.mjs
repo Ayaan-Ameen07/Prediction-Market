@@ -17,6 +17,15 @@ async function schedulerId(storage){
   return row.id
 }
 
+// A hosted invocation has a fixed lifetime. Stop when caught up or near the deadline.
+export async function runMaintenance(storage,step=maintainExchange,clock=Date.now){
+  const deadline=clock()+40000
+  const actor=await schedulerId(storage)
+  let changes=0
+  while(changes<18 && clock()<deadline && await step(storage,actor))changes++
+  return changes
+}
+
 export function startScheduler(storage,publish=async()=>{}){
   let actor,timer,stopped=false,failures=0
   async function checkedStorage(...args){

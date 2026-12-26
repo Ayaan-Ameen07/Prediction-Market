@@ -5,6 +5,10 @@ if (id && !/^[0-9a-f]{32}$/i.test(id)) {
   throw new Error('Invalid Reown project ID. Leave NEXT_PUBLIC_REOWN_PROJECT_ID blank for browser wallets.')
 }
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    '/api{,/admin,/maintenance}': ['./engine/target/debug/market', './runtime-python/**/*', './reputation/*.py'],
+    '/trade{,/**}': ['./app/index.html','./app/style.css','./app/ui.js'],
+  },
   poweredByHeader: false,
   async headers() {
     return [{

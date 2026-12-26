@@ -11,7 +11,9 @@ export async function scores(book,time){
   const settlements=book.settlements.filter(s=>assets[s.m])
   const input=JSON.stringify({fills,settlements,assets,time})
   const output=await new Promise((done,fail)=>{
-    const child=execFile(process.env.BM_PYTHON|| (process.platform==='win32'?'python':'python3'),
+    const python=process.env.VERCEL==='1'?resolve(process.cwd(),'runtime-python/bin/python3.12'):
+      process.env.BM_PYTHON|| (process.platform==='win32'?'python':'python3')
+    const child=execFile(python,
       [resolve(process.cwd(),'reputation/exchange_scores.py')],
       {encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32*1024*1024},
       (error,stdout)=>error?fail(error):done(stdout))

@@ -7,6 +7,7 @@ export async function register() {
   const { startScheduler } = await import('./app/scheduler.mjs')
   const { publishHeartbeat } = await import('./app/health.mjs')
   host.bmScheduler ??= startScheduler(supabaseRequest,publishHeartbeat)
+  if (process.env.BM_LOCAL_BACKUPS === '0') return
   const { startBackups } = await import('./app/backup.mjs')
   host.bmBackups ??= startBackups(supabaseRequest)
 }

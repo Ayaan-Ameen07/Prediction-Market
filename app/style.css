@@ -296,3 +296,58 @@ meter::-webkit-meter-optimum-value{background:#24d29f}
 .rep .metric-row :first-child{text-align:left}
 .rep .closure b{white-space:nowrap}
 @media(min-width:821px) and (max-width:1180px){.top{gap:12px}nav{gap:14px}.searchbox{flex:1;min-width:100px}}
+
+/* Shared trader identity */
+#identity,.profileLink,.profileHero{display:flex;align-items:center;gap:9px;min-width:0}
+#identity,.profileLink{border:none;padding:0;font-size:14px}
+.accountActions{display:flex;align-items:center;gap:10px;flex:none}
+.top #brand,.top nav,.top .right{flex:none;white-space:nowrap}
+.top .searchbox{flex:1 1 300px;min-width:0;max-width:400px}
+.top #create,.top #identity{display:inline-flex;align-items:center;justify-content:center;flex:none;white-space:nowrap;height:40px;border-radius:20px;line-height:1}
+.top #create{gap:7px;padding:0 16px}
+.top #identity{padding:5px 14px 5px 5px;background:#191d22}
+.top #identity:hover{background:#282e35}
+.face{display:block;width:30px;height:30px;flex:none}
+#identity span,.profileLink span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:120px}
+#identity span{max-width:164px}
+.profileLink{margin-bottom:14px;max-width:100%}
+.profileLink small,.profileLink:hover{color:var(--green)}
+.metric-row .profileLink{margin:0;width:100%;padding-right:6px}
+.metric-row .face{width:24px;height:24px}
+#editor,#profileCard{overflow:auto;max-height:92vh;width:min(450px,94vw);padding:24px}
+#editor h2{font-size:21px}
+.profileHero{margin:18px 0;gap:16px;font-size:20px;font-weight:700;overflow-wrap:anywhere}
+.profileHero .face{width:64px;height:64px}
+#editor fieldset{border:0;padding:0;margin:0;min-width:0}
+#editor legend{font-size:13px;font-weight:600;padding:0}
+#editor{width:min(486px,94vw)}
+#avatars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 18px}
+#avatars label{margin:0;cursor:pointer;border-radius:12px;display:grid;justify-items:center;gap:6px;padding:9px 2px 6px;border:1px solid #353a40;background:#111419}
+#avatars label:hover{background:#20252a}
+#avatars label:has(:checked){background:#14362e;border-color:var(--green)}
+#avatars label:focus-within{outline:2px solid white;outline-offset:2px}
+#avatars b{display:grid;align-items:center;text-align:center;font-size:11px;line-height:1.2;max-width:86px;min-height:27px;font-weight:500}
+#avatars input{position:absolute;opacity:0;inset:0;margin:0;height:100%;cursor:pointer}
+#avatars .face{width:48px;height:48px}
+#editor small{display:block;font-size:12px;line-height:1.45;margin-top:6px;color:#a9b0b9}
+#editor textarea,#handle{display:block;width:100%;font:inherit;color:inherit;background:#101216;border:1px solid #363a41;border-radius:10px;padding:11px;resize:vertical}
+#editor textarea:focus,#handle:focus{outline:1px solid var(--green)}
+#profileError{color:#ff8794;margin-top:10px;font-size:14px}
+#profileCard p{white-space:pre-wrap;overflow-wrap:anywhere}
+#closeProfile{margin-top:18px}
+@media(max-width:1200px){#identity span{display:none}.top #identity{padding:5px}.top{gap:12px}}
+@media(min-width:821px) and (max-width:970px){.top #brand{font-size:23px}.top nav{gap:10px}.top #create{padding:0 10px}.top nav button{font-size:11px}}
+@media(max-width:820px){.top .searchbox{min-width:125px}.accountActions{gap:6px}}
+#bell{position:relative;border:1px solid #32363d;border-radius:50%;width:40px;height:40px;padding:0;display:grid;place-items:center}
+#unread{position:absolute;top:-4px;right:-5px;border-radius:12px;background:var(--green);color:#071a13;padding:1px 5px;font-size:11px;min-width:17px}
+#inbox{width:min(460px,95%);overflow:auto;max-height:80vh}
+#closeInbox{border:none;font-size:24px;padding:0 6px}
+#alertRows{margin:12px 0}
+.notice{position:relative;display:grid;gap:5px;width:100%;padding:16px 12px 16px 22px;text-align:left;border:none;border-top:1px solid var(--edge);border-radius:0}
+.notice span{color:#c6cad0;font-size:13px;font-weight:400}
+.notice.fresh:before{content:'';position:absolute;left:4px;top:23px;width:7px;height:7px;background:var(--green);border-radius:50%}
+.historyFilters{display:grid;grid-template-columns:1fr 130px;gap:10px;margin-bottom:20px}
+.medals,.formStrip{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.medals span{background:#322c1e;color:#f4ce80;font-size:12px;border-radius:18px;padding:6px 9px}
+.formStrip b{background:#23262a;border-radius:5px;font-size:12px;padding:5px}
+.rep summary{cursor:pointer;color:var(--green);margin-top:16px;font-size:13px}

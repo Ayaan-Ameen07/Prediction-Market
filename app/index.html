@@ -30,7 +30,10 @@
 <header><div class="wrap top"><button id="brand">BoilerMarket</button>
 <nav><button id="markets" class="active">Markets</button><button id="portfolio">Portfolio</button><button id="reputation">Reputation</button></nav>
 <div class="searchbox"><input type="search" placeholder="Search markets" aria-label="Search markets" id="search"></div>
-<div class="right"><small>Play cash</small><b id="balance">—</b></div><button id="create">+ Create market</button></div>
+<div class="right"><small>Play cash</small><b id="balance">-</b></div>
+<div class="accountActions"><button id="create"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg>Create market</button>
+<button id="bell" hidden aria-label="Notifications" title="Notifications"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 10a7 7 0 0114 0q0 5 2 7H3q2-2 2-7M10 21h4"/></svg><b id="unread" hidden></b></button>
+<button id="identity" hidden aria-label="Edit trader profile" title="Edit trader profile"></button></div></div>
 <div id="categories" class="wrap"></div></header>
 
 <main class="wrap">
@@ -56,4 +59,21 @@
 </div><div id="account" hidden></div>
 <footer>Local simulation · Starting cash $1,000 per browser profile · Contracts settle on the Coinbase USD close.</footer>
 </main><dialog id="dialog"><form id="modal"><h2 id="dialogTitle"></h2><div id="fields"></div><div class="pair"><button type="button" id="dismiss">Cancel</button><button class="primary" id="confirm">Create</button></div></form></dialog>
+<dialog id="inbox" aria-label="Notifications"><div class="line"><h2>Notifications</h2><button id="closeInbox" aria-label="Close notifications">×</button></div>
+<button class="link" id="markSeen">Mark all as read</button><div id="alertRows"></div><small id="alertStatus" role="status"></small></dialog>
+<dialog id="editor" aria-labelledby="profileTitle">
+<form id="profileForm">
+<h2 id="profileTitle">Trader profile</h2>
+<div class="profileHero" id="preview"></div>
+<fieldset><legend>Choose a Purdue landmark</legend><div id="avatars"></div></fieldset>
+<label for="handle">Username</label>
+<input id="handle" required autocomplete="off" spellcheck="false" minlength="3" maxlength="20" placeholder="Your username" aria-describedby="handleHint">
+<small id="handleHint">3–20 letters, numbers or underscores. Start with a letter.</small>
+<label for="bio">Bio · Optional</label>
+<textarea id="bio" rows="2" maxlength="120" placeholder="What do you follow?"></textarea>
+<small>Other traders can see your avatar, username and bio on the leaderboard. Your wallet address stays private.</small>
+<div role="alert" id="profileError"></div>
+<div class="pair"><button type="button" id="discardProfile">Cancel</button><button class="primary" id="saveProfile">Save profile</button></div>
+</form></dialog>
+<dialog id="profileCard" aria-label="Trader profile"><div id="profileContent"></div><button class="primary" id="closeProfile">Close</button></dialog>
 <div id="toast" role="status" hidden></div></body></html>

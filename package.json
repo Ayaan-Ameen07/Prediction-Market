@@ -5,7 +5,9 @@
   "scripts": {
     "predev": "cargo build --manifest-path engine/Cargo.toml --bin market",
     "prebuild": "cargo build --manifest-path engine/Cargo.toml --bin market",
-    "dev": "next dev",
+    "dev": "next dev --hostname localhost",
+    "test": "node --test app/*.test.mjs",
+    "monitor": "node --env-file=.env.local app/host.mjs --watch --backup",
     "build": "next build",
     "start": "next start",
     "lint": "eslint ."

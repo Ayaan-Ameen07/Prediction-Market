@@ -2,7 +2,7 @@
 import json
 import sys
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from positions import Trade, reconstruct_positions, settle_positions
 from scoring import score_closed_lots
@@ -11,6 +11,36 @@ from reputation import calculate_reputation
 
 def utc(ms):
     return datetime.fromtimestamp(ms / 1000, timezone.utc)
+
+
+def competition_periods(deadlines):
+    keys, ends = {}, {}
+    for market, stamp in deadlines.items():
+        monday = stamp.date() - timedelta(days=stamp.weekday())
+        term = "Spring" if stamp.month <= 5 else "Summer" if stamp.month <= 7 else "Fall"
+        keys[market] = (f"Week {monday}", stamp.strftime("Month %Y-%m"), f"{term} {stamp.year}")
+        for key in keys[market]:
+            ends[key] = max(ends.get(key, stamp), stamp)
+    return keys, ends
+
+
+def competitions(lots, periods, peers):
+    keys, ends = periods
+    groups = defaultdict(list)
+    for lot in lots:
+        for key in keys.get(lot["market_id"], ()):
+            groups[key].append(lot)
+    results = {}
+    for key, group in groups.items():
+        count = len({lot["market_id"] for lot in group})
+        if count < 15:
+            continue
+        # A completed period's score stays fixed when later periods are replayed.
+        values = calculate_reputation(group, ends[key])
+        opponents = set().union(*(peers[lot["market_id"]] for lot in group))
+        results[key] = dict(score=values["score"], win_rate=values["win_rate"],
+                            resolved_markets=count, opponents=len(opponents))
+    return results
 
 
 def scores(data):
@@ -31,6 +61,22 @@ def scores(data):
         by_user[lot["user_id"]].append(lot)
     at = max([utc(data["time"])] + [lot["closed_at"] for lot in closed])
     results = {}
+    deadlines = {str(e["m"]): utc(e["time"]) for e in data["settlements"]}
+    periods = competition_periods(deadlines)
+    peers = defaultdict(lambda: defaultdict(set))
+    pairs = {}
+    for f in data["fills"]:
+        market = str(f["m"])
+        if market not in resolved:
+            continue
+        key = (market, f["n"])
+        user = str(f["u"])
+        other = pairs.pop(key, None)
+        if other is None:
+            pairs[key] = user
+        elif user != other:
+            peers[user][market].add(other)
+            peers[other][market].add(user)
     for user, lots in by_user.items():
         # One resolved contract counts once even after partial exits or
         # trading both sides. A profitable early sale can score before expiry.
@@ -42,11 +88,14 @@ def scores(data):
                 by_asset[asset].append(lot)
         recent = sorted(lots, key=lambda lot: lot["closed_at"], reverse=True)[:8]
         results[user] = {
+            "competitions": competitions(lots, periods, peers[user]),
+            "opponents": len(set().union(*peers[user].values())),
             **calculate_reputation(lots, at),
             "resolved_markets": len(traded & resolved),
             "by_asset": {
                 asset: {
                     **calculate_reputation(group, at),
+                    "opponents": len(set().union(*(peers[user][lot["market_id"]] for lot in group))),
                     "resolved_markets": len({lot["market_id"] for lot in group} & resolved),
                 }
                 for asset, group in by_asset.items()

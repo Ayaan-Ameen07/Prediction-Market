@@ -1,3 +1,4 @@
+import {portfolioHistory} from './portfolio.mjs'
 import { quotes,scheduled } from './quotes.mjs'
 import { nextSettlement,settlementStatus } from './crypto.mjs'
 import { createServer } from 'node:http'
@@ -153,7 +154,7 @@ server.on('request',async(req,res)=>{
     }else refresh()
     const view=exchange.view(u)
     const results=await reputationFor(exchange)
-    res.end(JSON.stringify({...view,quotes:quotes(),settlementStatus:settlementStatus(view.markets),message,...(results?ranking(results,u):{scoringUnavailable:true})}))
+    res.end(JSON.stringify({...view,history:portfolioHistory(view),quotes:quotes(),settlementStatus:settlementStatus(view.markets),message,...(results?ranking(results,u):{scoringUnavailable:true})}))
   }catch(e){
     res.statusCode=e.status||500
     if(!e.status) console.error(e)

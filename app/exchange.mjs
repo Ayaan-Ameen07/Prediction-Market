@@ -63,6 +63,7 @@ export function ledger(){
     if(c.op==='resolve'){
       settlements.push(c)
       market.result=c.yes
+      market.resolvedAt=c.time
       market.close=c.close
       market.source=c.source
       for(const owner of Object.values(accounts)){
@@ -99,7 +100,12 @@ export function ledger(){
       if(o.buy) cash-=o.p*o.left
       else available[o.m+'-'+Number(o.yes)]-=o.left
     }
-    return {markets:markets.map(({u:creator,...market})=>({...market,canResolve:!market.asset&&creator===u})),
+    const participants=new Map()
+    for(const {m,u:id} of fills){
+      if(!participants.has(m))participants.set(m,new Set())
+      participants.get(m).add(id)
+    }
+    return {markets:markets.map(({u:creator,...market})=>({...market,participants:participants.get(market.m)?.size||0,canResolve:!market.asset&&creator===u})),
       mine,cash,available,positions:owner.positions,payouts:owner.payouts,fills:fills.filter(f=>f.u===u),version}
   }
   function scoringAssets(){

@@ -23,9 +23,48 @@ let browsing=true,category='All',fromPortfolio=false
 let historyRange='All'
 const watchKey=()=>state.shared?'bm:wallet:'+state.trader+':watch':'bm:crypto:watch'
 function watched(){
+  if(state.shared&&state.prefs)return new Set(state.prefs.watched)
   try{return new Set(JSON.parse(localStorage.getItem(watchKey())||'[]'))}
   catch{return new Set()}
 }
+let savingPrefs=false,prefRevision=0
+async function savePreference(change){
+  if(savingPrefs)return
+  savingPrefs=true
+  const trader=state.trader
+  try{
+    const res=await fetch('/api/preferences',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({trader,...change}),signal:AbortSignal.timeout(8000)})
+    if(res.status===401)return location.replace('/')
+    if(!res.ok||state.trader!==trader)throw Error()
+    state.prefs=await res.json()
+    prefRevision++
+    renderInbox()
+    if(change.market)render()
+  }catch{
+    const msg='Could not save. Refresh and try again.'
+    if($('inbox').open)$('alertStatus').textContent=msg
+    else notify(msg)
+  }finally{savingPrefs=false}
+}
+function renderInbox(){
+  $('bell').hidden=!state.shared
+  if(!state.shared)return
+  const items=state.alerts||[],seen=state.prefs?.seen||0
+  const count=items.filter(a=>a.time>seen).length
+  $('unread').hidden=!count
+  $('unread').textContent=count>99?'99+':count
+  $('bell').setAttribute('aria-label','Notifications, '+count+' unread')
+  $('markSeen').disabled=!count||!state.prefs
+  $('alertStatus').textContent=state.prefs?'Latest 100 account updates':'Waiting for account updates…'
+  $('alertRows').innerHTML=items.map(a=>'<button class="notice '+(a.time>seen?'fresh':'')+'" '+
+    (a.m?'data-market="'+a.m+'"':'data-reputation="1"')+'><strong>'+safe(a.text)+'</strong>'+
+    (a.m?'<span>'+safe(state.markets[a.m-1].title)+'</span>':'')+
+    '<small>'+new Date(a.time).toLocaleString()+'</small></button>').join('')||'<p>Your first fill will appear here.</p>'
+}
+$('bell').onclick=()=>$('inbox').showModal()
+$('closeInbox').onclick=()=>$('inbox').close()
+$('markSeen').onclick=()=>savePreference({seen:state.alerts[0].time})
 function portfolioTotals(){
   const reserved=state.mine.reduce((sum,o)=>sum+(o.buy?o.p*o.left:0),0)
   const value=state.markets.reduce((sum,m)=>{
@@ -86,6 +125,121 @@ function ticket(reset){
   reviewTicket(m,q,p)
 }
 const cancel=o=>line((o.buy?'Buy ':'Sell ')+label(o.yes)+' · '+o.left+' @ '+o.p+'¢','<button class="link" data-cancel="'+o.id+'">Cancel</button>')
+// Slot numbers are persisted in trader_profiles. Artwork uses a 64-unit grid.
+const avatarArt=[
+  ['Bell Tower','#69e3c1',
+    '<path d="M19 58v-4h4V32l-2-3V17l-2-1 5-3 8-11 8 11 5 3-2 1v12l-2 3v22h4v4z"/>'+
+    '<path fill="currentColor" d="M25 17h3v6h-3zm5 0h4v6h-4zm6 0h3v6h-3zM27 38h2v15h-2zm8 0h2v15h-2z"/>'+
+    '<circle cx="32" cy="30" r="6" fill="currentColor"/><path d="M32 26v4l3 2" stroke="#13171d" fill="none" stroke-width="2"/>'],
+  ['University Hall','#ffaf87',
+    '<path d="M8 49V27l-2-3h5v-5h3v5h10v-5l4-3 4-12 4 12 4 3v5h10v-5h3v5h5l-2 3v22H8z"/>'+
+    '<path fill="currentColor" d="M13 29h4v6h-4zm7 0h3v6h-3zm21 0h3v6h-3zm6 0h4v6h-4zM13 39h4v6h-4zm7 0h3v6h-3zm21 0h3v6h-3zm6 0h4v6h-4zM29 20h6v5h-6zm0 9h6v6h-6zm-1 20v-7a4 4 0 0 1 8 0v7z"/><path d="M24 50h16v3H24z"/>'],
+  ['Elliott Hall of Music','#bdb2ff',
+    '<path d="M11 30V16l42-3v17Q32 19 11 30zM7 45V32Q32 19 57 32v13Q32 38 7 45zM10 47q22-6 44 0v4H10z"/>'+
+    '<path fill="currentColor" d="M13 32h3v11h-3zm8-3h3v12h-3zm9-2h4v14h-4zm10 2h3v12h-3zm8 3h3v11h-3z"/>'],
+  ['Engineering Fountain','#88d8ff',
+    '<path d="M25 10h4v37H6v-3Q21 40 25 10zm14 0h-4v37h23v-3Q43 40 39 10zM10 49h44l-4 4H14z"/>'+
+    '<path d="M32 42V16M15 38Q21 32 21 22M49 38Q43 32 43 22" stroke="#13171d" stroke-width="2" stroke-linecap="round" fill="none"/>'],
+  ['Unfinished P','#f4ce80',
+    '<path fill-rule="evenodd" d="M13 13h30l8 7v12l-8 7H28v5l-11 2V22h-4zm15 9v9h12l3-3v-4l-3-2z"/>'+
+    '<path d="M10 51l4-8 7-3 8 2 5 5 6-2 4 3 6-1 4 4-4 3H14z"/>'],
+  ['Purdue Gateway','#ffa7b8',
+    '<path d="M7 46h2V28h2v-7h6v7h2v18h2v4H9zm36 0h2V28h2v-7h6v7h2v18h2l-2 4H43zM10 17h8v3h-8zm36 0h8v3h-8z"/>'+
+    '<path fill="none" stroke="#13171d" stroke-width="2.5" d="M15 22Q32 12 49 22M15 28Q32 18 49 28M23 18v6m9-8v7m9-5v6"/>'],
+  ['Ross–Ade Stadium','#9de0a9',
+    '<path d="M18 11h28v6H18zM12 49C-10 6 74 6 52 49l-9-6C56 17 8 17 21 43z"/>'+
+    '<path fill="none" stroke="#13171d" stroke-width="3" d="M25 31v8h14v-8m-7 8v13M20 53h24"/>'+
+    '<path fill="none" stroke="currentColor" stroke-width="2" d="M9 31l9 3m37-3-9 3M21 19l5 7m17-7-5 7"/>'],
+  ['Boilermaker Statue','#f5d38d',
+    '<path d="M30 12q4-9 12-3l2 5 2 3-17-1zM31 17l12 1-2 6-5 2-5-4zM16 9l3 3-3 9 12 4 6 3 6-3 5 3 2 10 5 4-3 4-7-5-3-8-1 6 7 13h-7l-7-9-8 9h-7l8-14 2-8-15-6 1-13zM14 53h36l-4 4H18z"/>'+
+    '<path d="M11 11l15-2" stroke="#13171d" stroke-width="3"/><path d="M22 6h6v7h-6z"/>']
+]
+function avatar(index){
+  const [name,color,art]=avatarArt[index]||avatarArt[0]
+  return '<svg class="face" viewBox="0 0 64 64" aria-hidden="true" fill="#13171d" style="color:'+color+'"><title>'+name+'</title><circle cx="32" cy="32" r="32" fill="currentColor"/>'+art+'</svg>'
+}
+const displayName=(p,id)=>p?'@'+p.username:'Trader '+id
+function profileBadge(id){
+  const p=state.profiles?.[id]
+  return avatar(p?.avatar??id%8)+'<span>'+safe(displayName(p,id))+'</span>'
+}
+function profileLink(){
+  return state.shared?'<button class="profileLink" data-edit-profile="1">'+profileBadge(state.trader)+'<small>Edit profile</small></button>':''
+}
+function showIdentity(){
+  $('identity').hidden=!state.shared
+  if(!state.shared)return
+  const p=state.profiles?.[state.trader]
+  $('identity').innerHTML=avatar(p?.avatar??state.trader%8)+'<span>'+(p?safe(displayName(p,state.trader)):'Set profile')+'</span>'
+  $('connection').textContent='● Connected · Shared exchange · '+displayName(p,state.trader)
+}
+function previewProfile(){
+  const index=Number($('profileForm').elements.avatar.value)
+  $('preview').innerHTML=avatar(index)+'<strong>@'+safe($('handle').value.trim()||'username')+'</strong>'
+}
+function editProfile(){
+  if(!state.shared||!state.profiles)return notify('Profiles are unavailable. Try again shortly.')
+  const p=state.profiles[state.trader]
+  $('profileError').textContent=''
+  $('handle').value=p?.username||''
+  $('bio').value=p?.bio||''
+  $('avatars').innerHTML=avatarArt.map(([name],i)=>'<label title="'+name+'"><input type="radio" name="avatar" aria-label="'+name+'" value="'+i+'" '+(i===(p?.avatar??state.trader%8)?'checked':'')+'>'+avatar(i)+'<b>'+name+'</b></label>').join('')
+  previewProfile()
+  $('editor').showModal()
+  $('handle').focus()
+}
+$('profileForm').oninput=previewProfile
+$('discardProfile').onclick=()=>$('editor').close()
+$('closeProfile').onclick=()=>$('profileCard').close()
+$('editor').oncancel=e=>{if($('saveProfile').disabled)e.preventDefault()}
+$('profileForm').onsubmit=async e=>{
+  e.preventDefault()
+  if($('saveProfile').disabled)return
+  const trader=state.trader
+  const profile={username:$('handle').value.trim(),avatar:Number(e.target.elements.avatar.value),bio:$('bio').value.trim()}
+  $('saveProfile').disabled=$('discardProfile').disabled=true
+  $('profileError').textContent=''
+  try{
+    const res=await fetch('/api/profile',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...profile,trader}),signal:AbortSignal.timeout(15000)})
+    if(res.status===401)return location.replace('/')
+    const result=await res.json()
+    if(!result.ok){$('profileError').textContent=result.error||'Please retry.';return}
+    poll?.abort()
+    state.profiles={...state.profiles,[trader]:profile}
+    $('editor').close()
+    showIdentity()
+    if(tab)render()
+    notify('Profile saved')
+  }catch{$('profileError').textContent='Could not confirm your save. Please retry.'}
+  finally{$('saveProfile').disabled=$('discardProfile').disabled=false}
+}
+function milestones(record){
+  if(!record)return '<small>Your first fill starts your trading record.</small>'
+  const form=record.form.map(x=>'<b class="'+(x>0?'gain':x<0?'loss':'')+'">'+(x>0?'W':x<0?'L':'–')+'</b>').join('')
+  return '<div class="medals">'+record.badges.map(b=>'<span>◆ '+safe(b)+'</span>').join('')+'</div>'+
+    line('Markets traded',record.markets)+line('Profitable markets',record.wins)+line('Best winning streak',record.best)+
+    (form?'<p>Recent results · newest on right</p><div class="formStrip">'+form+'</div>':'')
+}
+function scoreTrend(){
+  const points=state.prefs?.scores||[]
+  if(!points.length)return ''
+  const path=points.map((s,i)=>(i?'L':'M')+(8+284*i/Math.max(1,points.length-1))+' '+(108-s.score)).join(' ')
+  return '<article><h3>Score history</h3>'+(points.length>1?
+    '<svg viewBox="0 0 300 116" role="img" aria-label="Score from zero to 100 by update"><path d="M8 8H292M8 58H292M8 108H292" stroke="#34383d"/><path d="'+path+'" stroke="var(--green)" fill="none" stroke-width="3"/></svg>':
+    '<p>Your next score will start the trend line.</p>')+line('First shown',points[0].score.toFixed(2))+line('Latest',points.at(-1).score.toFixed(2))+'<small>Last '+points.length+' recorded updates</small></article>'
+}
+let boardFilter='All'
+function currentLeaders(){
+  return boardFilter==='All'?state.leaderboard:state.boards?.[boardFilter]||[]
+}
+function showTrader(index){
+  const l=currentLeaders()[index],p=state.profiles?.[l.traderId]
+  $('profileContent').innerHTML='<div class="profileHero">'+profileBadge(l.traderId)+'</div>'+
+    (p?.bio?'<p>'+safe(p.bio)+'</p>':'')+line('Leaderboard','#'+(index+1))+line('Reputation',l.score.toFixed(2))+
+    line('Resolved markets',l.resolved)+line('Weighted win rate',(100*l.winRate).toFixed(1)+'%')+milestones(l.record)
+  $('profileCard').showModal()
+}
 function render(reset=false){
   const m=market()
   $('balance').textContent=money(state.cash)
@@ -117,6 +271,7 @@ function render(reset=false){
   ticket(reset)
 }
 async function sync(payload){
+  const revision=prefRevision
   if(busy||(!payload&&poll))return
   if(payload&&!online)return notify('Reconnect to submit changes.')
   const controller=new AbortController()
@@ -153,8 +308,16 @@ async function sync(payload){
     $('connection').className=''
     $('connection').textContent=data.shared?'● Connected · Shared exchange · Trader '+data.trader:'● Connected · Local exchange'
     const initial=!state
-    if(!initial&&!recovered&&!payload&&state.version===data.version&&state.scoringUnavailable===data.scoringUnavailable&&data.markets.every((m,i)=>m.pending===state.markets[i]?.pending))return
+    if(data.shared){
+      if(!data.prefs||revision!==prefRevision)data.prefs=state?.prefs
+      data.alerts??=state?.alerts
+      data.profiles??=state?.profiles
+      $('connection').textContent='● Connected · Shared exchange · '+displayName(data.profiles?.[data.trader],data.trader)
+    }
+    if(!initial&&!recovered&&!payload&&state.version===data.version&&JSON.stringify(state.periods)===JSON.stringify(data.periods)&&JSON.stringify(state.profiles)===JSON.stringify(data.profiles)&&JSON.stringify(state.prefs)===JSON.stringify(data.prefs)&&JSON.stringify(state.alerts)===JSON.stringify(data.alerts)&&state.scoringUnavailable===data.scoringUnavailable&&data.markets.every((m,i)=>m.pending===state.markets[i]?.pending))return
     state=data
+    renderInbox()
+    showIdentity()
     if(payload?.op==='create'){selected=data.markets.length;assetFilter=market().asset;category='All';fromPortfolio=false;tab=false;browsing=false;buy=yes=true;$('search').value=''}
     render(initial||payload?.op==='create')
     if(data.message){
@@ -164,7 +327,7 @@ async function sync(payload){
         (payload.buy?'Buy ':'Sell ')+label(payload.yes)+' at '+payload.p+'¢ limit · ':'')+data.message+' · '+marketName(payload)
       notify(data.message)
     }
-  }catch(e){
+  }catch{
     if(controller.signal.aborted&&controller.signal.reason!=='timeout')return
     online=false
     $('settlement').textContent='Settlement status unavailable'
@@ -198,6 +361,10 @@ document.addEventListener('click',e=>{
   if(b?.id==='retry')return sync()
   if(!b||!state)return
   const d=b.dataset
+  if(b.classList.contains('notice'))$('inbox').close()
+  if(b.id==='identity'||d.editProfile)return editProfile()
+  if(d.board){boardFilter=d.board;reputationPage();return}
+  if(d.leader!==undefined)return showTrader(Number(d.leader))
   if(b.id==='reputation'||d.reputation){
     tab='reputation';browsing=false
     $('receipt').hidden=true
@@ -208,6 +375,7 @@ document.addEventListener('click',e=>{
   if(d.range){if(tab)accountRange=d.range;else historyRange=d.range;render();return}
   if(b.id==='watch'){
     const saved=watched()
+    if(state.shared)return state.prefs?savePreference({market:selected,watching:!saved.has(selected)}):notify('Waiting for watchlist sync.')
     if(saved.has(selected))saved.delete(selected)
     else saved.add(selected)
     try{localStorage.setItem(watchKey(),JSON.stringify([...saved]));render()}
@@ -341,6 +509,10 @@ function directory(){
   $('rail').innerHTML='<button class="summary" data-account="1"><small>PLAY PORTFOLIO &nearr;</small><strong>'+money(t.total)+'</strong>'+signed(t.change)+' all time'+line('Buying power',money(state.cash))+line('Reserved',money(t.reserved))+'</button>'+
     '<article><h3>Market activity</h3>'+line('Open contracts',all.filter(m=>!locked(m)).length)+line('Your open orders',state.mine.length)+line('Watchlist',all.filter(m=>saved.has(m.m)).length)+
     '<hr><small>Volume counts traded shares. Book size counts open shares on both sides.</small>'+'</article>'
+  const recent=all.flatMap(m=>m.trades.map(t=>({m,t}))).sort((a,b)=>b.t.time-a.t.time).slice(0,5)
+  $('rail').insertAdjacentHTML('beforeend','<article><h3>Latest trades</h3>'+
+    (recent.map(({m,t})=>'<button class="notice" data-market="'+m.m+'"><strong>'+safe(m.asset)+' · '+t.q+' shares at '+t.p+'¢ YES</strong><span>Above '+money(m.strike*100)+' · '+expiry(m)+'</span><small>'+new Date(t.time).toLocaleString()+' · '+m.participants+' traders</small></button>').join('')||
+    '<small>Matched trades will appear here.</small>')+'</article>')
   refreshMetrics()
 }
 function orderDepth(m){
@@ -369,48 +541,6 @@ function reviewTicket(m,q,p){
 }
 
 
-function portfolioHistory(){
-  // Reprice existing inventory on each public fill. Account fills change inventory
-  // at that same price, so only previously held shares contribute to the move.
-  const lots=new Map(),events=[],series=[]
-  let value=100000,realized=0
-  const id=(m,y)=>m+'-'+Number(y)
-  const touched=new Set(state.fills.map(f=>f.m))
-  for(const m of state.markets)if(touched.has(m.m))for(const t of m.trades)events.push({...t,kind:0})
-  for(const f of state.fills)events.push({...f,kind:1})
-  for(const p of state.payouts)events.push({...p,kind:2})
-  events.sort((a,b)=>a.time-b.time||(a.taker??Infinity)-(b.taker??Infinity)||a.n-b.n||a.kind-b.kind)
-  let started=false
-  for(const e of events){
-    if(!e.kind){
-      for(const side of [true,false]){
-        const l=lots.get(id(e.m,side)),mark=side?e.p:100-e.p
-        if(l){value+=l.q*(mark-l.mark);l.mark=mark}
-      }
-    }else{
-      const key=id(e.m,e.yes)
-      const l=lots.get(key)||{q:0,cost:0,mark:e.price,m:e.m,yes:e.yes}
-      if(e.kind===2){
-        realized+=e.amount-l.cost
-        value+=e.amount-l.mark*l.q
-        lots.delete(key)
-      }else if(e.buy){
-        l.cost+=e.q*e.price;l.q+=e.q;lots.set(key,l)
-      }else{
-        const basis=l.cost*e.q/l.q
-        realized+=e.q*e.price-basis
-        l.q-=e.q;l.cost-=basis
-        if(!l.q)lots.delete(key)
-      }
-      started=true
-    }
-    if(started){
-      if(series.at(-1)?.time===e.time)series.pop()
-      series.push({time:e.time,p:value})
-    }
-  }
-  return {series,realized,lots:[...lots.values()]}
-}
 function graph(data,account=false){
   const range=account?accountRange:historyRange
   const now=Date.now(),span={'1H':36e5,'6H':216e5,'1D':864e5,'1W':6048e5,'1M':2592e6}[range]
@@ -446,28 +576,51 @@ function bindGraph(){
   svg.onpointerleave=()=>{marker.setAttribute('cx',start);marker.setAttribute('cy',top);$('readout').textContent=''}
 }
 function dashboard(){
-  const t=portfolioTotals(),{lots,series,realized}=portfolioHistory()
+  const t=portfolioTotals(),{lots,series,realized,assets,peak,drawdown}=state.history
   const link=i=>'<button class="link" data-market="'+i+'">'+safe(state.markets[i-1].title)+'</button>'
   const stamp=o=>'<small>'+new Date(o.time).toLocaleString()+'</small>'
+  const transactions=[...state.fills.map(f=>({...f,type:f.buy?'Buy':'Sell',flow:f.q*f.price*(f.buy?-1:1)})),
+    ...state.payouts.map(p=>({...p,type:'Payout',flow:p.amount}))].sort((a,b)=>b.time-a.time)
   const groups=[
     ['Positions',lots.map(l=>'<div class="lot">'+link(l.m)+line(l.q+' '+label(l.yes)+' at '+(l.cost/l.q).toFixed(2)+'&cent; avg',money(l.q*l.mark)+' value')+line('Cost '+money(l.cost)+' / Mark '+l.mark+'&cent;',signed(l.q*l.mark-l.cost))+'</div>')],
     ['Orders',state.mine.map(o=>link(o.m)+cancel(o))],
     ['Fills',[...state.fills].reverse().map(o=>link(o.m)+line((o.buy?'Bought ':'Sold ')+o.q+' '+label(o.yes)+' @ '+o.price+'&cent;',money(o.q*o.price))+stamp(o))],
     ['Settlements',[...state.payouts].reverse().map(o=>link(o.m)+line(o.q+' '+label(o.yes),money(o.amount)+' paid')+stamp(o))]
   ]
+  groups.push(['History',transactions])
+  const historyView='<div class="historyFilters"><input type="search" id="historyQuery" aria-label="Filter transactions" placeholder="Coin, strike or side"><select id="historyType" aria-label="Transaction type"><option>All</option><option>Buy</option><option>Sell</option><option>Payout</option></select></div><div id="historyRows"></div>'
   const span={'1D':864e5,'1W':6048e5,'1M':2592e6}[accountRange]
   const baseline=span?(series.findLast(t=>t.time<=Date.now()-span)?.p??100000):100000
   const change=t.total-baseline
   const period=accountRange==='All'?'all time':'past '+accountRange.toLowerCase()
-  $('account').innerHTML='<div><small>PLAY PORTFOLIO</small><h1>'+money(t.total)+'</h1><strong class="'+(change<0?'loss':'gain')+'">'+signed(change)+(baseline?' ('+(change*100/baseline).toFixed(2)+'%)':'')+' '+period+'</strong>'+
-    graph(series,true)+'<div class="ranges">'+groups.map(([k,items],i)=>'<button data-section="'+i+'" aria-pressed="'+(i===section)+'">'+k+' ('+items.length+')</button>').join('')+'</div><article>'+(groups[section][1].join('<hr>')||'No '+groups[section][0].toLowerCase()+' yet.')+'</article></div>'+
+  $('account').innerHTML='<div>'+profileLink()+'<small>PLAY PORTFOLIO</small><h1>'+money(t.total)+'</h1><strong class="'+(change<0?'loss':'gain')+'">'+signed(change)+(baseline?' ('+(change*100/baseline).toFixed(2)+'%)':'')+' '+period+'</strong>'+
+    graph(series,true)+'<div class="ranges">'+groups.map(([k,items],i)=>'<button data-section="'+i+'" aria-pressed="'+(i===section)+'">'+k+' ('+items.length+')</button>').join('')+'</div><article>'+(section===4?historyView:groups[section][1].join('<hr>')||'No '+groups[section][0].toLowerCase()+' yet.')+'</article></div>'+
     '<aside><article><h3>Buying power</h3>'+line('Available',money(state.cash))+line('Reserved',money(t.reserved))+line('Positions',money(t.value))+'<hr>'+line('Realized P&amp;L',signed(realized))+line('Unrealized P&amp;L',signed(t.change-realized))+'<small>Average cost basis. Open shares use the most recent trade, which can differ from the price available now.</small></article>'+
+    '<article><h3>All-time performance</h3>'+line('Peak value',money(peak))+line('Max drawdown',(drawdown*100).toFixed(2)+'%')+
+    Object.entries(assets).map(([asset,a])=>'<hr>'+line(coinLogo({asset})+asset,signed(a.pnl))+
+      line('Return on purchases',(a.roi*100).toFixed(2)+'%')+line('Shares traded',a.volume)).join('')+
+    '<small>Return divides total profit by all purchases for that coin, including reinvestments. Drawdown measures the largest drop from a previous peak.</small></article>'+
     '<article><h3>Allocation</h3>'+['BTC','ETH','SOL'].map(asset=>{
       const v=lots.filter(l=>state.markets[l.m-1].asset===asset).reduce((s,l)=>s+l.q*l.mark,0)
       return line(coinLogo({asset})+asset,money(v))+'<meter min="0" max="'+(t.total||1)+'" value="'+v+'"></meter>'
     }).join('')+line('Cash incl. reserves',money(state.cash+t.reserved))+'</article><button class="summary" data-reputation="1"><small>REPUTATION &nearr;</small>'+scoreSummary()+'</button></aside>'
+  if(section===4){
+    const query=$('historyQuery'),type=$('historyType')
+    query.value=historyQuery
+    type.value=historyType
+    function filterRows(){
+      historyQuery=query.value
+      historyType=type.value
+      const matches=transactions.filter(o=>(historyType==='All'||o.type===historyType)&&
+        (state.markets[o.m-1].title+' '+label(o.yes)).toLowerCase().replaceAll(',','').includes(historyQuery.toLowerCase().trim().replaceAll(',','')))
+      $('historyRows').innerHTML=matches.map(o=>link(o.m)+line(o.type+' · '+o.q+' '+label(o.yes)+(o.price?' at '+o.price+'¢':''),signed(o.flow))+stamp(o)).join('<hr>')||'<p>No matching transactions.</p>'
+    }
+    query.oninput=type.onchange=filterRows
+    filterRows()
+  }
   bindGraph()
 }
+let historyQuery='',historyType='All'
 
 sync()
 setInterval(()=>{if(!document.hidden)sync()},3000)
@@ -487,16 +640,20 @@ function reputationPage(){
   const minimum=state.minimumMarkets||15
   const percent=n=>(n*100).toFixed(1)+'%'
   const edge=n=>(n>0?'+':'')+n.toFixed(2)+'&cent;'
-  const leaders=state.minimumMarkets?state.leaderboard:[]
+  const leaders=state.minimumMarkets?currentLeaders():[]
+  const choices=['All',...Object.keys(state.boards||{})].map(k=>'<button data-board="'+k+'" aria-pressed="'+(boardFilter===k)+'">'+k+'</button>').join('')
+  const winners=(state.winners||[]).map(w=>line(safe(w.period),safe(displayName(state.profiles?.[w.traderId],w.traderId))+' · '+w.score.toFixed(2))).join('')
   const components=[
     ['Performance',60,r?.performance_score,'Average gain or loss per share. Breaking even scores 50.'],
     ['Consistency',25,r?.consistency_score,'Percentage of closed shares sold or settled above cost.'],
     ['Experience',15,r?.confidence_score,'Closed share volume with diminishing returns.']
   ]
+  const seasoned=Object.entries(r?.by_asset||{}).filter(([,v])=>v.resolved_markets>=5).sort((a,b)=>b[1].score-a[1].score)
+  const insight=seasoned.length>=2?'<p>Highest asset score · '+safe(seasoned[0][0])+' at '+seasoned[0][1].score.toFixed(2)+' across '+seasoned[0][1].resolved_markets+' resolved markets. Only assets with at least five resolutions are compared.</p>':''
   const guide=state.scoringUnavailable?'Trading history is preserved while scoring is unavailable.':
     !state.minimumMarkets?'Reopen Start BoilerMarket.cmd to load the updated ranking rules.':
     !r?'Your first sale or settlement starts your score. Unfilled orders and open positions earn no points.':
-    state.rank?'You qualify for the leaderboard.':'Your score is provisional until you reach '+minimum+' resolved markets.'
+    state.rank?'You qualify for the leaderboard.':state.shared?'Provisional · '+r.resolved_markets+'/'+minimum+' resolved markets · '+(r.opponents||0)+'/2 distinct counterparties needed.':'Your score is provisional until you reach '+minimum+' resolved markets.'
   const breakdown=components.map(([name,weight,points,help])=>
     '<div class="component">'+line(name+' &middot; '+weight+'%',points==null?'&mdash;':points.toFixed(1)+' / 100')+
     '<meter min="0" max="100" value="'+(points??0)+'" aria-label="'+name+'"></meter><small>'+help+'</small></div>').join('')
@@ -510,17 +667,20 @@ function reputationPage(){
       '<small>'+new Date(lot.time).toLocaleString()+' &middot; '+(lot.reason==='SELL'?'Sold':'Settled')+' '+lot.quantity+' '+lot.side+'</small></div>'
   }).join('')
   const board=leaders.map((leader,i)=>'<div class="metric-row">'+
-    '<b class="'+(leader.me?'gain':'')+'">#'+(i+1)+' '+(leader.me?'You':safe(leader.trader))+'</b><span>'+leader.resolved+'</span><span>'+percent(leader.winRate)+'</span><b>'+leader.score.toFixed(2)+'</b></div>').join('')
+    (state.shared?'<button class="profileLink" data-leader="'+i+'">#'+(i+1)+' '+profileBadge(leader.traderId)+'</button>':
+    '<b class="'+(leader.me?'gain':'')+'">#'+(i+1)+' '+(leader.me?'You':safe(leader.trader))+'</b>')+'<span>'+leader.resolved+'</span><span>'+percent(leader.winRate)+'</span><b>'+leader.score.toFixed(2)+'</b></div>').join('')
   const columns=title=>'<div class="metric-row columns"><span>'+title+'</span><span>Resolved</span><span>Win rate</span><span>Score</span></div>'
-  $('account').innerHTML='<div class="rep"><h1>Reputation</h1><article class="summary">'+
+  $('account').innerHTML='<div class="rep">'+profileLink()+'<h1>Reputation</h1><article class="summary">'+
     '<small>TRADING SCORE</small>'+scoreSummary()+'<p>'+guide+'</p>'+
     line('Weighted win rate',r?percent(r.win_rate):'&mdash;')+line('Average edge per share',r?edge(r.avg_edge_ticks):'&mdash;')+'</article>'+
-    '<article><h3>By asset</h3>'+columns('Asset')+assets+'</article>'+
+    '<article><h3>By asset</h3>'+columns('Asset')+assets+insight+'</article>'+
     '<article><h3>Recent sales and settlements</h3>'+(recent||'<small>No scored trades yet.</small>')+'</article>'+
     '<article><h3>'+(state.shared?'Shared':'Local')+' leaderboard</h3>'+
+    '<div class="ranges">'+choices+'</div><small>'+safe(state.periods?.[boardFilter]||boardFilter)+' · UTC</small>'+
     (board?columns('Trader')+board:'<small>'+(state.scoringUnavailable||!state.minimumMarkets?'Rankings unavailable.':'No traders have qualified yet.')+'</small>')+
-    '<p>Top 10 traders with fills in at least '+minimum+' distinct resolved markets. Each market counts once, including when you exit early.</p></article></div>'+
-    '<aside class="rep"><article><h3>How you score</h3>'+breakdown+
+    '<p>Top 10 traders with fills in at least '+minimum+' distinct resolved markets.'+(state.shared?' At least two different counterparties must have traded with you in that category.':'')+' Each market counts once. Period competitions use settlement time in UTC and score only resolved contracts. Terms run Jan–May, Jun–Jul and Aug–Dec.</p></article>'+
+    (winners?'<article><h3>Past champions</h3>'+winners+'</article>':'')+'</div>'+
+    '<aside class="rep">'+(state.shared?'<article><h3>Trading record</h3>'+milestones(state.record)+'<details><summary>How to earn badges</summary><p>Founding Trader · First 100 traders with fills<br>First Call · One profitable resolved market<br>On a Roll · Five consecutive profitable markets<br>Specialist · 25 resolved markets in one coin<br>Distinguished Forecaster · Score above 80 with 30 resolved markets<br>Top Boilermaker · Win a monthly competition</p></details></article>'+scoreTrend():'')+'<article><h3>How you score</h3>'+breakdown+
     '<hr><p>Sales and settlements are weighted by shares and recency. A trade closed 30 days ago has half the weight of one closed today.</p>'+
     '<p>Scores measure trading results using average cost. No forecast or confidence input is needed.</p></article></aside>'
 }

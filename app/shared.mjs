@@ -1,3 +1,4 @@
+import {portfolioHistory} from './portfolio.mjs'
 import { quotes,scheduled } from './quotes.mjs'
 import { nextSettlement,settlementStatus } from './crypto.mjs'
 import { spawn } from 'node:child_process'
@@ -8,7 +9,19 @@ import { ranking,scores } from './scores.mjs'
 // A single writer per process. The SQL commit checks the sequence across processes.
 let tail=Promise.resolve(), worker, book, results, lastTime
 export function sharedRequest(storage,userId,data){
-  const task=tail.then(()=>execute(storage,userId,data))
+  return enqueue(()=>execute(storage,userId,data))
+}
+
+export function maintainExchange(storage,actor){
+  return enqueue(()=>execute(storage,actor,undefined,true))
+}
+
+export function stopExchange(){
+  return enqueue(reset)
+}
+
+function enqueue(run){
+  const task=tail.then(()=>run())
   tail=task.catch(()=>{})
   return task
 }
@@ -50,7 +63,7 @@ async function apply(rows){
   }finally{clearTimeout(timer)}
 }
 
-async function execute(storage,userId,data){
+async function execute(storage,userId,data,maintenance=false){
   check(Number.isSafeInteger(userId)&&userId>0&&Number.isSafeInteger(userId+2),'Invalid session.')
   const u=userId+2
   if(!worker||worker.exitCode!==null||worker.signalCode)reset()
@@ -64,12 +77,13 @@ async function execute(storage,userId,data){
       tentative=true
       await apply(page.map(r=>r.body))
       tentative=false
-      if(page.length<500)break
+      // A project may cap pages below our requested 500 rows.
     }
-    // Prioritize payouts, then create at most one missing contract per refresh.
+    // Only the server clock can issue automatic commands. Reads never write.
     const feed=quotes()
     const markets=book.view(u).markets
-    const automatic=data?null:await nextSettlement(markets,u)??scheduled(markets,u,feed)[0]
+    const automatic=maintenance && (await nextSettlement(markets,u)??scheduled(markets,u,feed)[0])
+    if(maintenance&&!automatic)return null
     if(automatic)data={version:book.version,request:crypto.randomUUID()}
     if(data){
       check(typeof data.request==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(data.request),'Missing request ID.')
@@ -85,20 +99,22 @@ async function execute(storage,userId,data){
       const changed=new Set(fills.map(f=>f.u))
       if(row.op==='resolve')for(const f of book.fills)if(f.m===row.m)changed.add(f.u)
       const snapshots=[...changed].filter(id=>results[id]).map(id=>{
-        const {by_asset,recent,...metrics}=results[id]
-        return {...metrics,uid:id-2}
+        const {score,win_rate,avg_edge_ticks,n_closed_lots,performance_score,consistency_score,confidence_score}=results[id]
+        return {uid:id-2,score,win_rate,avg_edge_ticks,n_closed_lots,performance_score,consistency_score,confidence_score}
       })
       const ok=await storage('rpc/bm_commit',{method:'POST',body:JSON.stringify({
         expected:data.version,actor:userId,request_id:data.request,cmd:row,executions:fills,snapshots
       })})
       check(ok===true,'Exchange changed. Refresh before resubmitting.')
       tentative=false
+      if(maintenance)return row.op
       const order=book.orders[book.version]
       message=order?order.filled+' filled · '+order.left+' open'+(order.reason?' · remainder expired':''):
         ({create:'Market created',resolve:'Market settled',cancel:'Order cancelled'})[row.op]
     }
     results??=await scores(book,lastTime)
-    return structuredClone({...book.view(u),...ranking(results,u),quotes:feed,settlementStatus:settlementStatus(markets),message:automatic?'':message,shared:true,trader:userId})
+    const view=book.view(u)
+    return structuredClone({...view,history:portfolioHistory(view),...ranking(results,u,book),quotes:feed,settlementStatus:settlementStatus(markets),message:automatic?'':message,shared:true,trader:userId})
   }catch(error){
     // An uncertain commit or rejected command must never leak tentative state.
     // Validation errors before dispatch leave the committed engine intact.

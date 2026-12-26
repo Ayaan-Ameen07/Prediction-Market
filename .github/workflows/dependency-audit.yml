@@ -22,3 +22,7 @@ jobs:
           node-version: '22.21.0'
       - name: Check locked runtime dependencies against npm advisories
         run: npm exec --yes --ignore-scripts --package=pnpm@11.0.0 -- pnpm audit --prod
+      - name: Verify frozen wallet dependencies
+        run: |
+          npm exec --yes --ignore-scripts --package=pnpm@10.34.0 -- pnpm install --ignore-scripts --frozen-lockfile
+          node app/wallet-compat.mjs

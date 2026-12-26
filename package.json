@@ -57,7 +57,11 @@
       "axios@1": "1.22.0",
       "uuid@8": "11.1.1",
       "uuid@9": "11.1.1",
-      "@walletconnect/utils@2.21.x": "2.23.7"
+      "@walletconnect/utils@2.21.x": "2.23.7",
+      "zod@3": "4.6.7"
+    },
+    "patchedDependencies": {
+      "@coinbase/cdp-sdk@1.60.0": "patches/cdp-zod4.patch"
     }
   }
 }

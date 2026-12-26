@@ -6,7 +6,7 @@ The desktop launcher uses SQLite and profile cookies. To trade across devices, r
 
 Keep the beta local until a persistent host and HTTPS origin are approved. Run these checks from the repository root with Node 22.21+, pnpm 10, Rust and Python installed.
 
-1. Run `pnpm install --frozen-lockfile` and `pnpm audit --prod`. Investigate each advisory before release. A registry error leaves this check incomplete.
+1. Run `corepack pnpm@10.34.0 install --frozen-lockfile`, `node app/wallet-compat.mjs` and `npm exec --yes --ignore-scripts --package=pnpm@11.0.0 -- pnpm audit --prod`. Investigate each advisory before release. A registry error leaves this check incomplete.
 2. Run `pnpm test`, `pnpm test:load`, `pnpm lint` and `cargo test --locked --manifest-path engine/Cargo.toml --all-targets`. From the reputation directory run `python -m unittest discover -s tests`.
 3. Set NEXT_PUBLIC_APP_URL before `pnpm build`. Run `pnpm test:production` after the build finishes. This starts a temporary loopback server with database credentials disabled. It checks anonymous routes, access restrictions and frontend assets. It does not test signed-in trading or settlement.
 4. Verify the latest local backup with `node app/backup-cli.mjs verify`. Keep archives, keys and environment files out of the release. Leave administrator access empty until trader IDs are confirmed.
@@ -19,7 +19,7 @@ Keep the beta local until a persistent host and HTTPS origin are approved. Run t
 3. Inspect existing migrations first. Apply missing files from reputation/migrations in order. 001 creates users, markets, trades and reputation_snapshots. 002 creates wallet challenges and sessions. 003 adds the command journal, execution IDs and the commit function. 004 grants server access and indexes foreign keys. Do not rerun the initial migrations on an existing project.
 4. Run `pnpm install --frozen-lockfile`, then `cargo build --manifest-path engine/Cargo.toml --bin market` and `pnpm dev` from the repository root. For a shared environment use `pnpm build` and `pnpm start` behind HTTPS with the corresponding public origin set before building. Use a persistent host with the repository, Python scorer, compiled Rust binary and Node processes available. Use a private development environment until rate limits and moderation are in place.
 
-On Windows, Start Shared BoilerMarket.cmd builds the engine, installs missing packages with Corepack and starts Next on localhost:3000. Each computer using this development setup must have a trusted server environment. Never give a server key to traders. For other devices, host the app behind HTTPS and share its URL.
+On Windows, Start Shared BoilerMarket.cmd builds the engine, syncs packages from the frozen lockfile and starts Next on localhost:3000. Each computer using this development setup must have a trusted server environment. Never give a server key to traders. For other devices, host the app behind HTTPS and share its URL.
 
 ## Trader profiles
 

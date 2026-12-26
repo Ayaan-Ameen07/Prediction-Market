@@ -11,10 +11,8 @@ if errorlevel 1 goto failed
 cargo build --offline --manifest-path engine/Cargo.toml --bin market
 if errorlevel 1 cargo build --manifest-path engine/Cargo.toml --bin market
 if errorlevel 1 goto failed
-if not exist node_modules\.bin\next.cmd (
-  call corepack pnpm@10 install --frozen-lockfile
-  if errorlevel 1 goto failed
-)
+call corepack pnpm@10.34.0 install --frozen-lockfile --prefer-offline
+if errorlevel 1 goto failed
 echo Open http://localhost:3000 when ready. Keep this window open.
 node app/supervise.mjs
 if errorlevel 1 goto failed

@@ -19,11 +19,10 @@
     <path fill="#c0cdff" d="M20 57 50 75 50 99Z"/>
     <path fill="#7088eb" d="M80 57 50 75 50 99Z"/>
   </symbol>
-  <linearGradient id="sol-spectrum" gradientUnits="userSpaceOnUse" x1="70" y1="8" x2="30" y2="92">
-    <stop stop-color="#14f195"/><stop offset=".5" stop-color="#46b4eb"/><stop offset="1" stop-color="#9945ff"/>
-  </linearGradient>
   <symbol id="coin-SOL" viewBox="0 0 100 100">
-    <path fill="url(#sol-spectrum)" d="M19 12Q20 11 22 11H97Q100 11 98 14L81 31Q80 32 78 32H3Q0 32 2 29ZM2 43Q0 40 3 40H78Q80 40 81 41L98 58Q100 61 97 61H22Q20 61 19 60ZM19 70Q20 69 22 69H97Q100 69 98 72L81 89Q80 90 78 90H3Q0 90 2 87Z"/>
+    <path fill="#14f195" d="M19 12Q20 11 22 11H97Q100 11 98 14L81 31Q80 32 78 32H3Q0 32 2 29Z"/>
+    <path fill="#46b4eb" d="M2 43Q0 40 3 40H78Q80 40 81 41L98 58Q100 61 97 61H22Q20 61 19 60Z"/>
+    <path fill="#9945ff" d="M19 70Q20 69 22 69H97Q100 69 98 72L81 89Q80 90 78 90H3Q0 90 2 87Z"/>
   </symbol>
 </defs>
 </svg>
@@ -42,10 +41,14 @@
 <span id="quoteBTC"></span><span id="quoteETH"></span><span id="quoteSOL"></span>
 <small id="settlement"></small></section>
 <div id="receipt"  role="status" hidden></div>
-<div id="home"><div><h1 id="heading">Crypto markets</h1><div class="ranges" id="filters" hidden></div><div id="list"></div></div><aside id="rail"></aside></div>
+<div id="home"><div><h1 id="heading">Crypto markets</h1><div class="ranges" id="filters" hidden></div><div id="list" aria-busy="true"><div class="cards loadingCards" aria-hidden="true"><i></i><i></i><i></i></div></div></div><aside id="rail"></aside></div>
 <button id="back" hidden>‹ All markets</button>
 <div id="desk" hidden>
-<section><article id="detail">Connecting to the exchange…</article><article id="book"></article></section>
+<section><article id="detail">Connecting to the exchange…</article><article id="book"></article>
+<article id="discussion" hidden><h3>Market discussion</h3>
+<form id="commentForm"><textarea id="commentText" maxlength="400" required rows="2" aria-label="Market comment" placeholder="Share your take on this contract"></textarea>
+<div class="line"><small>Visible to signed-in traders. Keep personal details private.</small><button id="postComment">Post</button></div></form>
+<small id="commentStatus" role="status"></small><div id="comments"></div></article></section>
 <div><article id="ticket">
 <div class="switch"><button id="buy">Buy</button><button id="sell">Sell</button></div>
 <div class="pair"><button id="yes">Yes</button><button id="no">No</button></div>
@@ -55,7 +58,12 @@
 <div class="quick"><button type="button" data-add="5">+5</button><button type="button" data-add="10">+10</button><button type="button" data-add="50">+50</button><button type="button" id="max">Max</button></div>
 <select id="tif" aria-label="Time in force"><option value="gtc">Good till cancelled</option><option value="ioc">Immediate or cancel</option></select>
 <div id="estimate"></div><button class="primary" id="submit">Place order</button>
-</form></article><article id="holdings"></article></div>
+</form></article><article id="holdings"></article>
+<article id="priceAlert" hidden><h3>YES price alert</h3><small id="ruleStatus"></small>
+<form id="alertForm"><div class="pair"><select id="direction" aria-label="Alert direction"><option value="up">At or above</option><option value="down">At or below</option></select>
+<input id="threshold" type="number" min="1" max="99" required aria-label="YES price in cents" placeholder="1-99&cent;"></div>
+<div class="pair"><button id="saveAlert">Set alert</button><button id="clearAlert" type="button" hidden>Remove</button></div></form>
+<small id="alertFeedback" role="status"></small></article></div>
 </div><div id="account" hidden></div>
 <footer>Local simulation · Starting cash $1,000 per browser profile · Contracts settle on the Coinbase USD close.</footer>
 </main><dialog id="dialog"><form id="modal"><h2 id="dialogTitle"></h2><div id="fields"></div><div class="pair"><button type="button" id="dismiss">Cancel</button><button class="primary" id="confirm">Create</button></div></form></dialog>
@@ -64,6 +72,7 @@
 <dialog id="editor" aria-labelledby="profileTitle">
 <form id="profileForm">
 <h2 id="profileTitle">Trader profile</h2>
+<small id="welcomeProfile" hidden>Choose a username and a campus avatar. You can change them later from your profile.</small>
 <div class="profileHero" id="preview"></div>
 <fieldset><legend>Choose a Purdue landmark</legend><div id="avatars"></div></fieldset>
 <label for="handle">Username</label>
@@ -74,6 +83,14 @@
 <small>Other traders can see your avatar, username and bio on the leaderboard. Your wallet address stays private.</small>
 <div role="alert" id="profileError"></div>
 <div class="pair"><button type="button" id="discardProfile">Cancel</button><button class="primary" id="saveProfile">Save profile</button></div>
+<a id="manageAccount" href="/?manage=1">Manage account or sign out</a>
 </form></dialog>
 <dialog id="profileCard" aria-label="Trader profile"><div id="profileContent"></div><button class="primary" id="closeProfile">Close</button></dialog>
+<dialog id="orderReview" aria-labelledby="reviewTitle">
+<form id="reviewForm">
+<small>PLAY MONEY</small><h2 id="reviewTitle"></h2>
+<p id="reviewMarket"></p><div id="reviewDetails"></div>
+<p id="reviewStatus" role="status"></p>
+<div class="pair"><button id="editTicket" type="button">Back</button><button id="sendOrder" class="primary">Place order</button></div>
+</form></dialog>
 <div id="toast" role="status" hidden></div></body></html>

@@ -81,6 +81,41 @@ test('two accounts share a book, settle offline and recover private portfolios',
   assert.equal(journal.length,4)
 })
 
+test('partial fill reserves only the remainder and cancellation survives replay',async t=>{
+  const socket=globalThis.WebSocket
+  globalThis.WebSocket=undefined
+  t.mock.method(globalThis,'fetch',async()=>({ok:false}))
+  t.after(async()=>{globalThis.WebSocket=socket;await stopExchange()})
+  const now=Date.now()
+  const rows=[{seq:1,body:{op:'create',m:1,u:3,asset:'BTC',strike:10,closesAt:now+60000,time:now,title:'Test'}}]
+  async function storage(path,init){
+    if(!init)return rows.slice(Number(path.match(/gt\.(\d+)/)[1]))
+    const {expected,cmd}=JSON.parse(init.body)
+    assert.equal(expected,rows.length)
+    rows.push({seq:rows.length+1,body:cmd})
+    return true
+  }
+  const post=(user,body)=>sharedRequest(storage,user,{m:1,version:rows.length,request:crypto.randomUUID(),...body})
+  const bid={op:'order',buy:true,yes:true,p:60,q:10,ioc:false}
+  const first=await post(1,bid)
+  await post(2,{...bid,yes:false,p:40,q:4})
+  await stopExchange()
+  const partial=await sharedRequest(storage,1)
+  assert.equal(partial.mine[0].left,6)
+  assert.equal(partial.cash,99400)
+  const cancel={op:'cancel',id:first.mine[0].id}
+  await assert.rejects(post(2,cancel),/no longer open/)
+  await post(1,cancel)
+  await assert.rejects(post(1,cancel),/no longer open/)
+  await stopExchange()
+  const final=await sharedRequest(storage,1)
+  assert.equal(final.mine.length,0)
+  assert.equal(final.cash,99760)
+  assert.deepEqual(final.positions,{'1-1':4})
+  assert.equal((await sharedRequest(storage,2)).cash,99840)
+  assert.equal(rows.length,4)
+})
+
 test('a fresh feed creates empty recurring books without a browser or duplicate orders',async t=>{
   const now=Date.UTC(2027,0,5,15,20)
   t.mock.timers.enable({apis:['Date'],now})

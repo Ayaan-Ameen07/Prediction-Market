@@ -11,3 +11,5 @@ out/
 dist/
 *.tsbuildinfo
 .DS_Store
+/design/
+*.bmb

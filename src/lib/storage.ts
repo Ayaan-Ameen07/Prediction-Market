@@ -4,7 +4,12 @@ function supabaseConfig() {
   const url = process.env.SUPABASE_URL
   const secretKey = process.env.SUPABASE_SECRET_KEY
   if (!url || !secretKey) throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY are required for wallet authentication.')
-  return { url: url.replace(/\/+$/, ''), secretKey }
+  const endpoint = new URL(url)
+  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password ||
+      endpoint.pathname !== '/' || endpoint.search || endpoint.hash) {
+    throw new Error('SUPABASE_URL must be an HTTPS origin.')
+  }
+  return { url: endpoint.origin, secretKey }
 }
 
 export async function supabaseRequest<T>(path: string, init: RequestInit = {}): Promise<T> {

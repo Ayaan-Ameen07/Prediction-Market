@@ -132,8 +132,8 @@ nav .active{color:white}
 #strip{border-bottom:1px solid #1c1e21}
 #strip .wrap{padding:14px 0;width:min(1560px,94%)}
 #strip b, .summary small{font-size:12px;letter-spacing:1px;text-transform:uppercase;white-space:nowrap}
-#ticker{gap:9px;mask-image:linear-gradient(to right,#000 94%,transparent)}
-#ticker button{flex:none;white-space:nowrap;border-radius:24px;font-size:14px;background:linear-gradient(#0c0d10,#111316);padding:9px 13px}
+#ticker{gap:9px}
+#ticker button{flex:none;white-space:nowrap;border-radius:24px;font-size:14px;background:#101215;padding:9px 13px}
 .cover text:first-of-type{font-size:32px;font-weight:700}
 em{font-style:normal;color:var(--green);font-size:12px;margin-left:5px}
 .down{color:var(--red)}
@@ -143,7 +143,7 @@ em{font-style:normal;color:var(--green);font-size:12px;margin-left:5px}
 #list{border:0;border-radius:0;overflow:visible}
 .cards,.more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .more{grid-template-columns:repeat(2,minmax(0,1fr))}
-.feature,.mini,.summary,article,dialog{border:1px solid var(--edge);border-radius:16px;background:linear-gradient(#0b0c0f 40%,#101317);text-align:left;overflow:hidden}
+.feature,.mini,.summary,article,dialog{border:1px solid var(--edge);border-radius:16px;background:#0e1013;text-align:left;overflow:hidden}
 .feature{display:flex;flex-direction:column;padding:0;transition:.18s}
 .feature:hover,.mini:hover,.summary:hover,.more article:hover{border-color:#50565c;background:#111519}
 .cover{width:100%;aspect-ratio:310/130;display:block}
@@ -157,7 +157,7 @@ h1,h2{font-size:29px;margin:0 0 17px 12px}
 .spark{width:100%;display:block}
 text{fill:#969da4}
 .summary,.mini{width:100%;padding:17px;display:grid;gap:6px;font-size:15px;margin-bottom:14px}
-.summary{background:radial-gradient(circle at 110% 100%,#144535,transparent 65%),#101215}
+.summary{background:#101215}
 .summary small,.link,.stat{color:var(--green)}
 .summary strong,.mini strong{font-size:20px}
 .summary span{color:#adb7b5;font-size:13px}
@@ -268,11 +268,13 @@ body{font-variant-numeric:tabular-nums}
 #book{padding:16px}
 .depth{grid-template-columns:1fr 1fr 1.15fr;padding:9px 6px;font-size:13px}
 .depth.columns{font-size:10px}
-#book button.depth{background:linear-gradient(to left,var(--tint) var(--size),transparent var(--size))}
+#book button.depth{position:relative;isolation:isolate;background:transparent}
+#book button.depth::before{content:"";position:absolute;inset:0 0 0 auto;width:var(--size);background:var(--tint);pointer-events:none;z-index:-1}
 #book button.depth:hover{outline:1px solid currentColor}
 .asks{--tint:#441e28}
 .bids{--tint:#11362c}
-#book p,.blank{display:grid;place-items:center;border:1px dashed #36393f;border-radius:12px;color:#aab1bb;text-align:center;min-height:96px;margin:16px 0;font-size:14px}
+.blank{display:grid;place-items:center;border:1px dashed #36393f;border-radius:12px;color:#aab1bb;text-align:center;min-height:96px;margin:16px 0;font-size:14px}
+.bookHelp p{margin:6px 0 0;color:#aab1bb;text-align:left;font-size:14px}
 .blank{height:220px;background:#0e1013}
 #curve{cursor:crosshair;display:block;width:100%;margin:18px 0}
 #account{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:32px;max-width:none}
@@ -351,3 +353,58 @@ meter::-webkit-meter-optimum-value{background:#24d29f}
 .medals span{background:#322c1e;color:#f4ce80;font-size:12px;border-radius:18px;padding:6px 9px}
 .formStrip b{background:#23262a;border-radius:5px;font-size:12px;padding:5px}
 .rep summary{cursor:pointer;color:var(--green);margin-top:16px;font-size:13px}
+#commentText{font:inherit;color:inherit;background:#101316;resize:vertical;border:1px solid #34383e;border-radius:12px;padding:12px;width:100%;min-height:70px}
+#postComment,#saveAlert{background:var(--green);color:#071913;white-space:nowrap;border-radius:24px;padding:10px 18px}
+.comment{border-top:1px solid var(--edge);margin-top:14px;padding-top:14px}
+.comment div{display:flex;align-items:center;gap:9px}
+.comment p{white-space:pre-wrap;overflow-wrap:anywhere;color:#e5e8ec}
+#priceAlert .pair{margin:12px 0}
+#priceAlert select{flex:1.4}
+#priceAlert input{flex:1}
+#readout{display:block;min-height:20px;font-size:13px;color:#c6cad0}
+.bookHelp{margin:18px 0 0;line-height:1.5}
+.bookHelp summary,.settled a{cursor:pointer;color:var(--green);font-weight:600}
+.settled .link{display:flex;align-items:center;gap:6px;text-align:left}
+.settled a{text-align:center;font-size:13px}
+#detail #readout{margin-bottom:6px}
+.comment button[data-report]{margin-left:auto;background:transparent;color:inherit;opacity:.8;padding:4px 8px;font-size:12px}
+.comment button[data-report]:hover{opacity:1;text-decoration:underline}
+.loadingCards i{display:block;height:272px;border-radius:16px;border:1px solid var(--edge);background:#101317;animation:loadingMarket 1.65s ease-in-out infinite}
+.loadingCards i:nth-child(2){animation-delay:.1s}
+.loadingCards i:nth-child(3){animation-delay:.2s}
+@keyframes loadingMarket{50%{opacity:.55}}
+@keyframes revealPanel{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+#desk:not([hidden]),#account:not([hidden]),#orderReview[open],#receipt:not([hidden]){animation:revealPanel .16s ease-out}
+.feature,.primary,.ranges button{transition:background-color .15s,border-color .15s,color .15s}
+.emptyBook{text-align:center;padding:25px 18px;border:1px dashed #363e42;border-radius:12px;background:#101317}
+.bookSides{display:flex;justify-content:space-between;color:#98a2aa}
+.adminLink{color:var(--green);font-size:12px;font-weight:700;text-transform:uppercase;text-decoration:none;letter-spacing:.6px}
+.adminLink:hover{text-decoration:underline}
+.emptyBook strong{font-size:17px}
+.emptyBook p,.quietSide,.outcomes p,#reviewStatus{font-size:14px;color:#acb7bc;line-height:1.55}
+.emptyBook p{max-width:355px;margin:7px auto 0}
+.quietSide{text-align:center;padding:10px 0}
+#receipt.pending{background:#19242f;color:#badafa}
+#receipt.error,#connection.offline{background:#321b20;color:#ffacb2}
+#orderReview{padding:28px;background:#13161a;max-height:90vh;overflow:auto}
+#orderReview::backdrop{background:#020405bd}
+#orderReview>form>small,.outcomes>small:first-child{color:var(--green);font-weight:700;letter-spacing:1.4px;font-size:11px}
+#orderReview h2,.outcomes h3{margin:7px 0 14px}
+#reviewMarket{color:#c4cdd2;line-height:1.5}
+#reviewDetails{background:#0d1013;border-radius:12px;padding:10px 14px;font-variant-numeric:tabular-nums}
+#reviewDetails .line{color:#acb7bc}
+#reviewDetails b{color:#f1f2f4;text-align:right}
+#orderReview:has(#sendOrder:disabled) #reviewStatus{color:#ffacb2}
+.outcomeSummary{display:flex;align-items:baseline;justify-content:space-between;gap:6px;color:#abb6be;font-size:13px;font-variant-numeric:tabular-nums}
+.outcomeSummary strong{font-size:16px;color:#f1f2f4}
+.outcomeBar{display:flex;height:7px;overflow:hidden;border-radius:6px;margin:12px 0 6px}
+.outcomeBar .won{background:var(--green)}
+.outcomeBar .lost{background:var(--red)}
+.outcomeBar .flat{background:#747e84}
+.outcomeBar+.outcomeSummary{margin-bottom:12px}
+.outcomeMarket{border-top:1px solid var(--edge);padding-bottom:12px}
+.outcomeMarket .link{font-size:13px;line-height:1.5;padding:0}
+@media(prefers-reduced-motion:reduce){
+  .loadingCards i,#desk:not([hidden]),#account:not([hidden]),#orderReview[open],#receipt:not([hidden]){animation:none}
+  .feature,.primary,.ranges button{transition:none}
+}

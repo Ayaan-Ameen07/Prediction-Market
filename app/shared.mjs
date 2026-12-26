@@ -5,25 +5,80 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { binary,check,command,encode,ledger } from './exchange.mjs'
 import { ranking,scores } from './scores.mjs'
+import { concentratedTrading } from './operations.mjs'
+import { setTimeout as wait } from 'node:timers/promises'
+import { exchangeHealth } from './health.mjs'
 
 // A single writer per process. The SQL commit checks the sequence across processes.
 let tail=Promise.resolve(), worker, book, results, lastTime
-export function sharedRequest(storage,userId,data){
-  return enqueue(()=>execute(storage,userId,data))
+let readers
+export function sharedRequest(storage,userId,data,signal){
+  if(data){
+    const deadline=performance.now()+8000
+    const fresh=()=>check(!signal?.aborted&&performance.now()<deadline,'Submission expired before commit. Review the latest book and try again.')
+    return enqueue(()=>{
+      fresh()
+      return execute(storage,userId,data,false,fresh)
+    })
+  }
+  if(!Number.isSafeInteger(userId)||userId<=0||!Number.isSafeInteger(userId+2))
+    return Promise.reject(Object.assign(Error('Invalid session.'),{status:400}))
+  // Group contiguous reads only. A writer or maintenance tick closes the batch.
+  if(!readers||readers.storage!==storage||readers.ids.length>=128){
+    const batch={storage,ids:[],ready:wait(5)}
+    batch.task=enqueue(async()=>{
+      await batch.ready
+      if(readers===batch)readers=undefined
+      const first=await execute(storage,batch.ids[0])
+      return batch.ids.map((id,i)=>i===0?first:privateView(id,first.quotes,first.settlementStatus,''))
+    })
+    readers=batch
+  }
+  const index=readers.ids.push(userId)-1
+  return readers.task.then(views=>views[index])
 }
 
-export function maintainExchange(storage,actor){
-  return enqueue(()=>execute(storage,actor,undefined,true))
+export function maintainExchange(storage,actor,observe){
+  return enqueue(async()=>{
+    const result=await execute(storage,actor,undefined,true)
+    observe?.(exchangeHealth(book.view(actor+2).markets,quotes()))
+    return result
+  })
 }
 
 export function stopExchange(){
   return enqueue(reset)
 }
 
+// Read the same serialized snapshot used by trading, without returning the ledger.
+export function adminMarkets(storage,userId){
+  return enqueue(async()=>{
+    const {markets}=await execute(storage,userId)
+    const live=markets.filter(m=>!m.archived&&m.asset)
+    return {
+      volume:live.reduce((sum,m)=>sum+m.volume,0),
+      matches:live.reduce((sum,m)=>sum+m.trades.length,0),
+      review:concentratedTrading(book),
+      markets:live.filter(m=>m.result===undefined).map(m=>({
+        id:m.m,title:m.title,volume:m.volume,participants:m.participants,cutoff:m.closesAt,
+        status:!m.pending?'Open':Date.now()>m.closesAt+90000?'Delayed':'Pending'
+      })).sort((a,b)=>a.cutoff-b.cutoff)
+    }
+  })
+}
+
 function enqueue(run){
+  readers=undefined
   const task=tail.then(()=>run())
   tail=task.catch(()=>{})
   return task
+}
+
+function privateView(userId,feed,status,message){
+  const u=userId+2
+  const view=book.view(u)
+  return structuredClone({...view,history:portfolioHistory(view),...ranking(results,u,book),quotes:feed,
+    settlementStatus:status,message,shared:true,trader:userId})
 }
 
 function reset(){
@@ -63,10 +118,13 @@ async function apply(rows){
   }finally{clearTimeout(timer)}
 }
 
-async function execute(storage,userId,data,maintenance=false){
+async function execute(storage,userId,data,maintenance=false,fresh=()=>{}){
   check(Number.isSafeInteger(userId)&&userId>0&&Number.isSafeInteger(userId+2),'Invalid session.')
   const u=userId+2
   if(!worker||worker.exitCode!==null||worker.signalCode)reset()
+  // The append-only journal can only advance while a submission waits.
+  if(data&&Number.isSafeInteger(data.version)&&data.version<book.version)
+    check(false,'Market updated. Review and submit again.')
   let message=''
   let tentative=false
   try{
@@ -86,6 +144,7 @@ async function execute(storage,userId,data,maintenance=false){
     if(maintenance&&!automatic)return null
     if(automatic)data={version:book.version,request:crypto.randomUUID()}
     if(data){
+      fresh()
       check(typeof data.request==='string'&&/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(data.request),'Missing request ID.')
       check(data.version===book.version,'Market updated. Review and submit again.')
       const row=automatic||command(data,u,book.view(u))
@@ -102,6 +161,7 @@ async function execute(storage,userId,data,maintenance=false){
         const {score,win_rate,avg_edge_ticks,n_closed_lots,performance_score,consistency_score,confidence_score}=results[id]
         return {uid:id-2,score,win_rate,avg_edge_ticks,n_closed_lots,performance_score,consistency_score,confidence_score}
       })
+      fresh()
       const ok=await storage('rpc/bm_commit',{method:'POST',body:JSON.stringify({
         expected:data.version,actor:userId,request_id:data.request,cmd:row,executions:fills,snapshots
       })})
@@ -113,8 +173,7 @@ async function execute(storage,userId,data,maintenance=false){
         ({create:'Market created',resolve:'Market settled',cancel:'Order cancelled'})[row.op]
     }
     results??=await scores(book,lastTime)
-    const view=book.view(u)
-    return structuredClone({...view,history:portfolioHistory(view),...ranking(results,u,book),quotes:feed,settlementStatus:settlementStatus(markets),message:automatic?'':message,shared:true,trader:userId})
+    return privateView(userId,feed,settlementStatus(markets),automatic?'':message)
   }catch(error){
     // An uncertain commit or rejected command must never leak tentative state.
     // Validation errors before dispatch leave the committed engine intact.

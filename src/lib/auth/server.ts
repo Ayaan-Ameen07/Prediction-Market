@@ -58,7 +58,7 @@ export function hasTrustedOrigin(request: Request) {
   return origin === appOrigin().origin
 }
 
-export async function createChallenge(addressInput: string, chainId: number) {
+export async function createChallenge(addressInput: string, chainId: number, statement = SIGN_IN_STATEMENT) {
   if (chainId !== SUPPORTED_CHAIN_ID) throw new Error('Unsupported network. Switch to Sepolia and try again.')
   const address = getAddress(addressInput)
   const origin = appOrigin()
@@ -67,7 +67,7 @@ export async function createChallenge(addressInput: string, chainId: number) {
   const message = createSiweMessage({
     domain: origin.host,
     address,
-    statement: SIGN_IN_STATEMENT,
+    statement,
     uri: origin.origin,
     version: '1',
     chainId,
@@ -80,7 +80,7 @@ export async function createChallenge(addressInput: string, chainId: number) {
     method: 'POST',
     headers: { Prefer: 'return=minimal' },
     body: JSON.stringify({
-      nonce_hash: hash(nonce),
+      nonce_hash: hash(statement + ':' + nonce),
       wallet_address: address.toLowerCase(),
       chain_id: chainId,
       expires_at: expiresAt.toISOString(),
@@ -89,10 +89,10 @@ export async function createChallenge(addressInput: string, chainId: number) {
   return { message, expiresInSeconds: CHALLENGE_TTL_MS / 1000 }
 }
 
-async function consumeChallenge(nonce: string, address: Address, chainId: number) {
+async function consumeChallenge(nonce: string, address: Address, chainId: number, statement: string) {
   const now = new Date().toISOString()
   const query = new URLSearchParams({
-    nonce_hash: `eq.${hash(nonce)}`,
+    nonce_hash: `eq.${hash(statement + ':' + nonce)}`,
     wallet_address: `eq.${address.toLowerCase()}`,
     chain_id: `eq.${chainId}`,
     consumed_at: 'is.null',
@@ -107,11 +107,11 @@ async function consumeChallenge(nonce: string, address: Address, chainId: number
   return consumed.length === 1
 }
 
-export async function verifySiweLogin(message: string, signature: string) {
+export async function verifySiweLogin(message: string, signature: string, statement = SIGN_IN_STATEMENT) {
   const origin = appOrigin()
   const fields = parseSiweMessage(message)
   if (!fields.address || !fields.nonce || !fields.chainId) throw new Error('Malformed sign-in message.')
-  if (fields.chainId !== SUPPORTED_CHAIN_ID || fields.uri !== origin.origin || fields.statement !== SIGN_IN_STATEMENT) {
+  if (fields.chainId !== SUPPORTED_CHAIN_ID || fields.uri !== origin.origin || fields.statement !== statement) {
     throw new Error('The sign-in message does not match BoilerMarket or the supported network.')
   }
   const address = getAddress(fields.address)
@@ -143,10 +143,19 @@ export async function verifySiweLogin(message: string, signature: string) {
     throw new Error('Could not verify the wallet signature on Sepolia. Please try again.')
   }
   if (!validSignature) throw new Error('The wallet signature could not be verified.')
-  if (!(await consumeChallenge(fields.nonce, address, fields.chainId))) {
+  if (!(await consumeChallenge(fields.nonce, address, fields.chainId, statement))) {
     throw new Error('This sign-in request expired or was already used. Please try again.')
   }
   return address
+}
+
+export async function linkVerifiedWallet(keep: string, extra: string) {
+  const id = (await cookies()).get(SESSION_COOKIE)?.value
+  if (!id) return 'expired'
+  return supabaseRequest<string>('rpc/bm_link_wallet', {
+    method: 'POST',
+    body: JSON.stringify({keep_address:keep, extra_address:extra, session_hash:hash(id)})
+  })
 }
 
 async function getOrCreateUser(address: Address) {
@@ -203,6 +212,14 @@ export async function getSession() {
   const rows = await supabaseRequest<SessionRow[]>(`wallet_auth_sessions?${query}`)
   const session = rows[0]
   return session ? { userId: session.user_id, address: session.wallet_address, expiresAt: new Date(session.expires_at).getTime() } : null
+}
+
+export async function adminDecision(args:Record<string,unknown>) {
+  const id = (await cookies()).get(SESSION_COOKIE)?.value
+  if (!id) return 'forbidden'
+  return supabaseRequest<string>('rpc/bm_admin_decide', {
+    method: 'POST', body: JSON.stringify({...args, session_hash:hash(id)})
+  })
 }
 
 export async function revokeCurrentSession() {

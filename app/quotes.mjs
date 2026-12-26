@@ -24,14 +24,30 @@ async function snapshot(product){
 export function quotes(){
   const now=Date.now()
   if(socket&&now-lastMessage>20000){
-    socket.close()
+    try{socket.close()}catch{/* REST still works when the socket fails. */}
     socket=undefined
   }
   if(!socket&&now>=reconnectAt&&typeof WebSocket!=='undefined'){
     reconnectAt=now+15000
     lastMessage=now
+    try{connectFeed()}catch{socket=undefined}
+  }
+  if(now>=nextPoll){
+    nextPoll=now+5000
+    for(const product of products){
+      if(now-(prices[product.split('-')[0]]?.time||0)>5000)void snapshot(product)
+    }
+  }
+  return {...prices}
+}
+
+function connectFeed(){
     const ws=socket=new WebSocket('wss://ws-feed.exchange.coinbase.com')
-    ws.onopen=()=>ws.send(JSON.stringify({type:'subscribe',product_ids:products,channels:['ticker']}))
+    ws.onopen=()=>{
+      if(socket!==ws)return
+      try{ws.send(JSON.stringify({type:'subscribe',product_ids:products,channels:['ticker']}))}
+      catch{socket=undefined;try{ws.close()}catch{/* reconnect on the next tick */}}
+    }
     ws.onmessage=event=>{
       try{
         const trade=JSON.parse(event.data)
@@ -42,14 +58,6 @@ export function quotes(){
       }catch{/* Ignore malformed messages. */}
     }
     ws.onerror=ws.onclose=()=>{if(socket===ws)socket=undefined}
-  }
-  if(now>=nextPoll){
-    nextPoll=now+5000
-    for(const product of products){
-      if(now-(prices[product.split('-')[0]]?.time||0)>5000)void snapshot(product)
-    }
-  }
-  return {...prices}
 }
 
 // UTC boundaries, with weeks ending at Monday 00:00. Never backfill expired events.

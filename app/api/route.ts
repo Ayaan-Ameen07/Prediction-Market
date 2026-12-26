@@ -1,3 +1,4 @@
+import {priceSignals} from '../interactions.mjs'
 import { allow, limited, readBody, TooLarge } from '@/lib/limits.mjs'
 import { getSession, hasTrustedOrigin, supabaseRequest } from '@/lib/auth/server'
 import { sharedRequest } from '../shared.mjs'
@@ -32,14 +33,22 @@ async function handle(request: Request) {
       if (data.op === 'order' && process.env.BM_PAUSE_ORDERS === '1')
         return reply({error:'New orders are paused. You can still cancel open orders.'},403)
     }
-    const view = await sharedRequest(supabaseRequest, session.userId, data)
+    const view = await sharedRequest(supabaseRequest, session.userId, data, request.signal)
     if (write) return reply(view)
-    const [profiles, prefs] = await Promise.all([
+    const [profiles, prefs, rules] = await Promise.all([
       readProfiles(supabaseRequest,session.userId,[...view.leaderboard,...Object.values(view.boards).flat(),...view.winners]).catch(()=>undefined),
-      preferences(supabaseRequest,preferenceArgs(session.userId)).catch(()=>undefined)
+      preferences(supabaseRequest,preferenceArgs(session.userId)).catch(()=>undefined),
+      supabaseRequest('price_alerts?select=market,above,target,after_event&user_id=eq.'+session.userId,
+        {signal:AbortSignal.timeout(1800)}).catch(()=>undefined)
     ])
-    return reply({...view, profiles, prefs, alerts:inbox(view,prefs?.scores)})
+    const signals=rules?priceSignals(view.markets,rules):undefined
+    const alerts=[...inbox(view,prefs?.scores),...(signals?.triggers??[])].sort((a,b)=>b.time-a.time).slice(0,100)
+    return reply({...view, profiles, prefs, rules:signals?.rules, alerts})
   } catch (error) {
+    if(error instanceof Error && 'storageStatus' in error){
+      if(error.storageStatus===423)return reply({error:'New orders are paused. Open orders can still be cancelled.'},403)
+      if(error.storageStatus===403)return reply({error:'Trading is restricted. Open orders can still be cancelled.'},403)
+    }
     if (error instanceof TooLarge) return reply({error:'Request too large.'},413)
     if (error instanceof SyntaxError) return reply({error:'Invalid request.'},400)
     if (error instanceof Error && 'status' in error && error.status === 400) {

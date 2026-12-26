@@ -1,12 +1,16 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { signInToExchange } from '@/lib/auth/sign-in'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useAccount, useConnect, useDisconnect, useSignMessage, useSwitchChain } from 'wagmi'
 import { projectId, networks } from '@/lib/wallet/config'
+import { LinkWallet } from './link-wallet'
 
-type AuthSession = { address: string; expiresAt: number } | null
+type AuthSession = { address: string; expiresAt: number; linked: boolean | null } | null
 
-function ConnectedWalletStatus() {
+type Options = { alternative?: ReactNode; onLogout?: () => Promise<void> }
+
+export function WalletStatus({ alternative, onLogout }: Options) {
   const { address, chain, chainId, isConnected } = useAccount()
   const { connectors, connectAsync } = useConnect()
   const { disconnect } = useDisconnect()
@@ -17,6 +21,7 @@ function ConnectedWalletStatus() {
   const { signMessageAsync, isPending } = useSignMessage()
   const [session, setSession] = useState<AuthSession>(null)
   const [loadingSession, setLoadingSession] = useState(true)
+  const [sessionFailed, setSessionFailed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [working, setWorking] = useState(false)
 
@@ -34,24 +39,17 @@ function ConnectedWalletStatus() {
     }
   }
 
-  const refreshSession = useCallback(async () => {
-    try {
-      const response = await fetch('/api/auth/session', { cache: 'no-store' })
-      const result = (await response.json()) as { session: AuthSession }
-      setSession(result.session)
-    } catch {
-      setSession(null)
-    } finally {
-      setLoadingSession(false)
-    }
-  }, [])
-
   useEffect(() => {
     let active = true
     fetch('/api/auth/session', { cache: 'no-store' })
-      .then((response) => response.json() as Promise<{ session: AuthSession }>)
+      .then(async response => {
+        if (!response.ok) throw new Error()
+        const data = await response.json()
+        if (!data || !('session' in data)) throw new Error()
+        return data as { session: AuthSession }
+      })
       .then((result) => { if (active) setSession(result.session) })
-      .catch(() => { if (active) setSession(null) })
+      .catch(() => { if (active) setSessionFailed(true) })
       .finally(() => { if (active) setLoadingSession(false) })
     return () => { active = false }
   }, [])
@@ -61,22 +59,7 @@ function ConnectedWalletStatus() {
     setWorking(true)
     setError(null)
     try {
-      const challengeResponse = await fetch('/api/auth/siwe/nonce', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ address, chainId }),
-      })
-      const challenge = (await challengeResponse.json()) as { message?: string; error?: string }
-      if (!challengeResponse.ok || !challenge.message) throw new Error(challenge.error ?? 'Could not start sign-in.')
-      const signature = await signMessageAsync({ account: address, message: challenge.message })
-      const verifyResponse = await fetch('/api/auth/siwe/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: challenge.message, signature }),
-      })
-      const result = (await verifyResponse.json()) as { address?: string; error?: string }
-      if (!verifyResponse.ok || !result.address) throw new Error(result.error ?? 'Could not verify wallet sign-in.')
-      await refreshSession()
+      await signInToExchange(address, chainId, message => signMessageAsync({ account: address, message }))
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Wallet sign-in failed. Please try again.'
       setError(message.includes('User rejected') ? 'Signature request cancelled. You are still connected.' : message)
@@ -86,22 +69,33 @@ function ConnectedWalletStatus() {
   }
 
   async function signOut() {
+    if (working) return
+    setWorking(true)
     setError(null)
     try {
       const response = await fetch('/api/auth/logout', { method: 'POST' })
       if (!response.ok) throw new Error('Could not sign out. Please try again.')
       setSession(null)
       if (!projectId && isConnected) disconnect()
+      await onLogout?.().catch(() => setError('Signed out of BoilerMarket. Select Use another account to finish signing out of Privy.'))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not sign out.')
+    } finally {
+      setWorking(false)
     }
   }
 
-  const signedInForConnectedWallet = Boolean(session && address && session.address.toLowerCase() === address.toLowerCase())
-  const sessionForDifferentWallet = Boolean(session && address && !signedInForConnectedWallet)
+  if (loadingSession) return <p role="status">Checking sign-in…</p>
+  if (sessionFailed) return <div className="wallet-panel">
+    <p role="alert">We couldn’t check your session. Your account hasn’t changed.</p>
+    <button className="auth-button" onClick={() => window.location.reload()}>Retry</button>
+  </div>
 
+  const signedInForConnectedWallet = Boolean(session && address && session.address.toLowerCase() === address.toLowerCase())
   return (
     <div className="wallet-panel">
+      {!loadingSession && !session && alternative}
+      {alternative && !session ? <p className="wallet-detail">Already traded with MetaMask? Use the same wallet below to keep your balance and history.</p> : null}
       {projectId ? <appkit-button /> : session ? null : isConnected ? (
         <button className="auth-button secondary" disabled={working} onClick={() => disconnect()}>Disconnect wallet</button>
       ) : wallets.map(connector => (
@@ -113,47 +107,31 @@ function ConnectedWalletStatus() {
           {connector.id === 'injected' ? 'Connect browser wallet' : 'Connect ' + connector.name}
         </button>
       ))}
-      {isConnected && address ? (
+      {session ? (
+        <div className="auth-status" role="status">
+          <p className="wallet-detail">Signed in as <code>{session.address}</code>.</p>
+          {isConnected && !signedInForConnectedWallet && <p className="wallet-detail">Your browser wallet differs from the signed-in wallet. Opening markets keeps your current session.</p>}
+          {/* /trade serves a standalone HTML document through a route handler. */}
+          <form action="/trade" method="get"><button className="auth-button" disabled={working}>Open markets</button></form>
+          <button className="auth-button secondary" disabled={working} onClick={signOut}>Sign out</button>
+        </div>
+      ) : isConnected && address ? (
         <>
           <p className="wallet-detail">
             Connected: <code>{address}</code>{chain ? ` on ${chain.name}` : ''}
           </p>
-          {loadingSession ? <p className="wallet-detail">Checking sign-in…</p> : signedInForConnectedWallet ? (
-            <div className="auth-status" role="status">
-              <p className="wallet-detail">Signed in as <code>{address}</code>.</p>
-              <a className="auth-button" href="/trade">Open markets</a>
-              <button className="auth-button secondary" onClick={signOut}>Sign out</button>
-            </div>
-          ) : sessionForDifferentWallet ? (
-            <div className="auth-status">
-              <p className="wallet-detail">A different wallet is signed in. Sign out before switching accounts.</p>
-              <button className="auth-button secondary" onClick={signOut}>Sign out</button>
-            </div>
-          ) : (
-            chainId !== supported ? <button className="auth-button" disabled={working}
+          {chainId !== supported ? <button className="auth-button" disabled={working}
               onClick={() => walletAction(() => switchChainAsync({ chainId: supported }))}>Switch to Sepolia</button> :
             <button className="auth-button" onClick={signIn} disabled={working || isPending}>
               {working || isPending ? 'Signing in…' : 'Sign in with wallet'}
             </button>
-          )}
+          }
         </>
-      ) : (
-        <>
-          {!session && <p className="wallet-detail">Use MetaMask or another browser wallet. Sign the message on Sepolia to continue.</p>}
-          {!loadingSession && session ? (
-            <div className="auth-status" role="status">
-              <p className="wallet-detail">Signed in as <code>{session.address}</code>.</p>
-              <a className="auth-button" href="/trade">Open markets</a>
-              <button className="auth-button secondary" onClick={signOut}>Sign out</button>
-            </div>
-          ) : null}
-        </>
-      )}
+      ) : <p className="wallet-detail">Browser wallets sign in with a message on Sepolia.</p>}
+      {session?.linked && <p className="wallet-detail">Two wallets share this portfolio.</p>}
+      {session?.linked === false && alternative && <LinkWallet current={session.address} />}
+      {session?.linked === null && <p className="wallet-detail">Link status unavailable. Reload to try again.</p>}
       {error ? <p className="auth-error" role="alert">{error}</p> : null}
     </div>
   )
-}
-
-export function WalletStatus() {
-  return <ConnectedWalletStatus />
 }

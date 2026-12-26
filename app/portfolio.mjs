@@ -1,3 +1,28 @@
+// Group all entries, early exits and payouts by contract, including both sides.
+// A sale alone does not make a still-open contract a resolved prediction.
+export function resolvedPerformance({markets,fills,payouts}){
+  const totals=new Map()
+  for(const f of fills){
+    if(typeof markets[f.m-1]?.result!=='boolean')continue
+    totals.set(f.m,(totals.get(f.m)||0)+(f.buy?-1:1)*f.price*f.q)
+  }
+  for(const p of payouts)if(totals.has(p.m))totals.set(p.m,totals.get(p.m)+p.amount)
+  const result={count:totals.size,wins:0,losses:0,flat:0,net:0,gains:0,lossAmount:0,best:null,worst:null}
+  for(const [m,pnl] of totals){
+    result.net+=pnl
+    if(pnl>0){
+      result.wins++
+      result.gains+=pnl
+      if(!result.best||pnl>result.best.pnl)result.best={m,pnl}
+    }else if(pnl<0){
+      result.losses++
+      result.lossAmount+=pnl
+      if(!result.worst||pnl<result.worst.pnl)result.worst={m,pnl}
+    }else result.flat++
+  }
+  return result
+}
+
 export function portfolioHistory(state){
   // Reprice existing inventory on each public fill. Account fills change inventory
   // at that same price, so only previously held shares contribute to the move.
@@ -57,5 +82,5 @@ export function portfolioHistory(state){
     peak=Math.max(peak,p)
     drawdown=Math.max(drawdown,1-p/peak)
   }
-  return {series,realized,lots:[...lots.values()],assets,peak,drawdown}
+  return {series,realized,lots:[...lots.values()],assets,peak,drawdown,resolved:resolvedPerformance(state)}
 }

@@ -22,6 +22,7 @@ export async function POST(request: Request) {
     })
     return Response.json({ ok: true })
   } catch (err) {
+    if(err instanceof Error && 'storageStatus' in err && err.storageStatus===403)return fail('Profile changes are restricted.',403)
     if (err instanceof TooLarge) return fail('Request too large.',413)
     if (err instanceof SyntaxError) return fail('Invalid profile.', 400)
     if (err instanceof Error && 'storageStatus' in err && err.storageStatus === 409)

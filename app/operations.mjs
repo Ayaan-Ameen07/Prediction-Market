@@ -1,7 +1,30 @@
-import {mkdir,writeFile,readFile,rename} from 'node:fs/promises'
-import {join} from 'node:path'
 import {replay} from './exchange.mjs'
 import {scores} from './scores.mjs'
+
+// Private review signal only. A quiet book can legitimately have one active pair.
+export function concentratedTrading(book){
+  const resolved=new Set(book.settlements.map(s=>s.m))
+  const pairs=new Map(),totals=new Map()
+  for(const fill of book.fills){
+    if(fill.order!==fill.maker||!resolved.has(fill.m))continue
+    const other=book.orders[fill.taker]?.u
+    if(!other||other<=2||fill.u<=2||other===fill.u)continue
+    const [a,b]=[fill.u-2,other-2].sort((x,y)=>x-y)
+    const key=a+'-'+b
+    if(!pairs.has(key))pairs.set(key,{a,b,markets:new Set(),volume:0})
+    const pair=pairs.get(key)
+    pair.markets.add(fill.m)
+    pair.volume+=fill.q
+    for(const id of [a,b])totals.set(id,(totals.get(id)||0)+fill.q)
+  }
+  const flags=[]
+  for(const {a,b,markets,volume} of pairs.values()){
+    const fraction=volume/Math.max(totals.get(a),totals.get(b))
+    if(markets.size>=5&&fraction>=0.9)
+      flags.push({trader:a,counterparty:b,markets:markets.size,shares:volume,minPercent:Math.floor(fraction*100)})
+  }
+  return flags
+}
 
 export async function inspectJournal(storage,now=Date.now()){
   const rows=[]
@@ -23,19 +46,7 @@ export async function inspectJournal(storage,now=Date.now()){
     volume:m.volume,participants:m.participants
   }))
   const scored=await scores(book,rows.at(-1)?.time||now)
-  return {rows,markets,summary:{commands:head,trades:book.fills.length/2,scored:Object.keys(scored).length,
+  return {rows,markets,review:concentratedTrading(book),summary:{commands:head,trades:book.fills.length/2,scored:Object.keys(scored).length,
     delayed:markets.filter(m=>m.status==='Delayed').length}}
 }
 
-// Seven rotating local UTC slots. Files contain only replay commands.
-export async function checkpoint(directory,rows,now=new Date()){
-  if(!rows.length)return
-  await mkdir(directory,{recursive:true,mode:0o700})
-  const path=join(directory,'journal-'+now.getUTCDay()+'.json')
-  const temp=path+'.'+process.pid+'.tmp'
-  const data=JSON.stringify({saved:now.toISOString(),rows})
-  await writeFile(temp,data,{mode:0o600})
-  const saved=JSON.parse(await readFile(temp,'utf8'))
-  if(replay(saved.rows).version!==rows.length)throw Error('Replay check failed')
-  await rename(temp,path)
-}

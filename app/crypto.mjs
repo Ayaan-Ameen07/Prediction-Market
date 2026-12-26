@@ -15,15 +15,28 @@ export function settlementStatus(markets,now=Date.now()){
   return markets.some(m=>m.source)?'Last settlement verified via Coinbase':'Settlement via Coinbase at cutoff'
 }
 export async function nextSettlement(markets,u,now=Date.now(),request=fetch){
+  for(const [key,until] of retries)if(until<=now)retries.delete(key)
   for(const market of markets){
     const {asset,strike,closesAt,m,result}=market
     if(market.archived||!coins.includes(asset)||result!==undefined||now<closesAt+15000)continue
     const key=asset+':'+closesAt
-    if(retries.get(key)>now)continue
-    retries.set(key,now+30000)
     const start=closesAt-minute
     const params=new URLSearchParams({granularity:'60',start:new Date(start).toISOString(),end:new Date(closesAt).toISOString()})
     const url='https://api.exchange.coinbase.com/products/'+asset+'-USD/candles?'+params
+    // Use the first committed close, even across restarts or Coinbase revisions.
+    let prior
+    for(const other of markets){
+      if(other.archived||other.asset!==asset||other.closesAt!==closesAt||other.source!==url||
+        !Number.isFinite(other.close)||other.close<=0||other.result!==(other.close>other.strike)||
+        !Number.isFinite(other.resolvedAt)||other.resolvedAt<closesAt)continue
+      if(!prior||other.resolvedAt<prior.resolvedAt)prior=other
+    }
+    if(prior){
+      retries.delete(key)
+      return {op:'resolve',m,u,time:now,yes:prior.close>strike,close:prior.close,source:url}
+    }
+    if(retries.has(key))continue
+    retries.set(key,now+30000)
     try{
       const response=await request(url,{signal:AbortSignal.timeout(2500),cache:'no-store',redirect:'error'})
       if(!response.ok)return

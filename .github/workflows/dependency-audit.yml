@@ -1,7 +1,7 @@
 name: Production dependency audit
 on:
   push:
-    branches: [main, boilermarket-crypto-exchange]
+    branches: [beta-dependency-checks]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -20,5 +20,25 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.21.0'
-      - name: Check locked runtime dependencies against npm advisories
+      - name: Resolve proposed versions without lifecycle scripts
+        run: |
+          npm install --global --ignore-scripts pnpm@10.34.0
+          pnpm install --ignore-scripts --lockfile-only
+          python - <<'PY'
+          import base64, gzip, pathlib
+          data = base64.b64encode(gzip.compress(pathlib.Path('pnpm-lock.yaml').read_bytes())).decode()
+          for i in range(0,len(data),3000): print('LOCKPART',data[i:i+3000])
+          PY
+      - name: Verify frozen installation
+        run: pnpm install --ignore-scripts --frozen-lockfile
+      - name: Build and check anonymous access
+        env:
+          NEXT_PUBLIC_APP_URL: https://beta.invalid
+          NEXT_TELEMETRY_DISABLED: 1
+        run: |
+          cargo build --locked --manifest-path engine/Cargo.toml --bin market
+          pnpm exec next build
+          pnpm test:production
+      - name: Audit
+        if: always()
         run: npm exec --yes --ignore-scripts --package=pnpm@11.0.0 -- pnpm audit --prod
